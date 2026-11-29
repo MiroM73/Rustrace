@@ -94,14 +94,15 @@ impl App {
                             let has_own = u.own_path.is_some();
                             let value =
                                 |v: &Option<String>| v.clone().unwrap_or_else(|| "—".to_owned());
-                            // Values (patterns can be long) wrap within a fixed width.
-                            let cell = |ui: &mut egui::Ui, text: String, width: f32| {
-                                ui.allocate_ui(egui::vec2(width, 0.0), |ui| {
-                                    ui.add(
-                                        egui::Label::new(RichText::new(text).monospace()).wrap(),
-                                    );
+                            // Every cell starts at the top of its row; long texts (patterns)
+                            // wrap within the width of the column.
+                            let cell = |ui: &mut egui::Ui, text: RichText, width: f32| {
+                                ui.vertical(|ui| {
+                                    ui.set_max_width(width);
+                                    ui.add(egui::Label::new(text).wrap());
                                 });
                             };
+                            let mono = |text: String| RichText::new(text).monospace();
                             egui::Grid::new(("defupd_grid", &u.id))
                                 .striped(true)
                                 .spacing([14.0, 4.0])
@@ -114,31 +115,28 @@ impl App {
                                     }
                                     ui.end_row();
                                     for c in &u.changes {
-                                        ui.monospace(&c.key);
-                                        cell(ui, value(&c.old), 250.0);
-                                        cell(ui, value(&c.new), 250.0);
+                                        // A key is not wrapped.
+                                        ui.vertical(|ui| {
+                                            let key = egui::Label::new(mono(c.key.clone()));
+                                            ui.add(key.extend());
+                                        });
+                                        cell(ui, mono(value(&c.old)), 250.0);
+                                        cell(ui, mono(value(&c.new)), 250.0);
                                         if let Some(own) = &c.own {
-                                            ui.allocate_ui(egui::vec2(220.0, 0.0), |ui| {
-                                                if *own == c.new {
-                                                    ui.label(format!(
-                                                        "✔ {}",
-                                                        t!("defupd.own.done")
-                                                    ));
-                                                } else if *own == c.old {
-                                                    ui.colored_label(
-                                                        ORANGE,
-                                                        format!("⚠ {}", t!("defupd.own.update")),
-                                                    );
-                                                } else {
-                                                    ui.add(
-                                                        egui::Label::new(t!(
-                                                            "defupd.own.custom",
-                                                            value = value(own)
-                                                        ))
-                                                        .wrap(),
-                                                    );
-                                                }
-                                            });
+                                            let state = if *own == c.new {
+                                                RichText::new(format!(
+                                                    "✔ {}",
+                                                    t!("defupd.own.done")
+                                                ))
+                                            } else if *own == c.old {
+                                                let text = t!("defupd.own.update");
+                                                RichText::new(format!("⚠ {text}")).color(ORANGE)
+                                            } else {
+                                                let text =
+                                                    t!("defupd.own.custom", value = value(own));
+                                                RichText::new(text)
+                                            };
+                                            cell(ui, state, 220.0);
                                         }
                                         ui.end_row();
                                     }

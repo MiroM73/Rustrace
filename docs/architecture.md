@@ -31,7 +31,9 @@ links in `docs/` (`features.md`, `export.md`, `log-definitions.md`, `log-sets.md
   Update notice: `cfg.known_logdefs` (file → text of the predefined definitions seen; filled
   silently on the first start) vs `DefSet::predefined` → `logdef::definition_updates` (new /
   changed key by key with the own copy's value / removed) → window at start-up; "Got it" stores
-  the current texts.
+  the current texts. `width.` keys are left out of the comparison (`compared_keys`, #75). The
+  window's grid cells are `ui.vertical` with a maximum width, so they start at the top of the row
+  (an `allocate_ui` of height 0 was centered in the row and sat lower than the key).
   View → Log format (Auto = file name → content `detect` → built-in; CMTrace content never uses
   `detect`), reset to Auto for every newly opened file. `unmatched = append` keeps the last entry
   provisional until the next one starts (`ParserState::pending_entry`).

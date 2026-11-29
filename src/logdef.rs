@@ -1085,9 +1085,17 @@ pub struct DefUpdate {
     pub own_path: Option<PathBuf>,
 }
 
+/// The keys of a definition the notice about changes compares: all but the default column
+/// widths (`width.<column>`, #75), which only affect the looks.
+fn compared_keys(text: &str) -> BTreeMap<String, String> {
+    let mut map = key_values(text);
+    map.retain(|k, _| !k.starts_with("width."));
+    map
+}
+
 /// Compares the predefined definitions with the versions the user has seen (`known`, file name
 /// → text) and describes what is new, changed (key by key, with the value in the user's own
-/// copy) or removed.
+/// copy) or removed. Column widths are not compared.
 pub fn definition_updates(
     known: &BTreeMap<String, String>,
     predefined: &BTreeMap<String, String>,
@@ -1104,12 +1112,12 @@ pub fn definition_updates(
         let own_kv = own_copy.map(|(_, t)| key_values(t));
         let kind = match known.get(id) {
             None => UpdateKind::New,
-            Some(old) if key_values(old) == key_values(text) => continue,
+            Some(old) if compared_keys(old) == compared_keys(text) => continue,
             Some(_) => UpdateKind::Changed,
         };
         let changes = match known.get(id) {
             Some(old) => {
-                let (old, new) = (key_values(old), key_values(text));
+                let (old, new) = (compared_keys(old), compared_keys(text));
                 let keys: std::collections::BTreeSet<&String> =
                     old.keys().chain(new.keys()).collect();
                 keys.into_iter()
@@ -2107,7 +2115,8 @@ mod tests {
     }
 
     /// The notice after an update: new, changed (key by key, with the own copy) and removed
-    /// predefined definitions; unchanged ones and comment-only changes are not reported.
+    /// predefined definitions; unchanged ones, comment-only changes and column widths (#75)
+    /// are not reported.
     #[test]
     fn updates_of_predefined_definitions() {
         let map = |items: &[(&str, &str)]| -> BTreeMap<String, String> {
@@ -2123,11 +2132,20 @@ mod tests {
             ),
             ("same.def", "name = Same\nfiles = s.log"),
             ("old.def", "name = Old one\nfiles = o.log"),
+            (
+                "wide.def",
+                "name = Wide\nfiles = w.log\nwidth.a = 50\nwidth.b = 60",
+            ),
         ]);
         let predefined = map(&[
             (
                 "iis.def",
-                "# new comment\nname = IIS\nfiles = u_ex*.log; u_in*.log\nrole.message = cs-method cs-uri-stem\ntitle.b = B",
+                "# new comment\nname = IIS\nfiles = u_ex*.log; u_in*.log\nrole.message = cs-method cs-uri-stem\ntitle.b = B\nwidth.a = 80",
+            ),
+            // Only column widths changed, removed and added.
+            (
+                "wide.def",
+                "name = Wide\nfiles = w.log\nwidth.a = 70\nWidth.C = 90",
             ),
             (
                 "same.def",

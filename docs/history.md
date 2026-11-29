@@ -529,6 +529,10 @@ Notes for Claude, linked from `CLAUDE.md`.
    never fires – wrong id – so `app/autofit.rs` reads it). Tests: auto-fit in a headless table
    (grow, shrink, maximum), `column_widths`, `builtin_column_widths_have_columns` (202 in all);
    looked at in the running window (IIS, DISM, Exchange, wu.log, Zscaler, MSI, CMTrace).
+   Follow-up decided with the owner: the notice about changed predefined definitions ignores
+   `width.` keys (every upgrading user would have got a list of them), and its Before / Now / Your
+   copy values no longer sit lower than the key names; looked at with test configs (widths only =
+   no window; other changes, with and without an own copy).
 
 ## Ideas not done yet (offered by the owner)
 - `--set "<name>"` command-line option for log sets (#27): would need the set loading, the file

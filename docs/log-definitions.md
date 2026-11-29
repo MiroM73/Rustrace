@@ -61,7 +61,9 @@ changed definition every changed key with its value before and now, and if you h
 with the same file name, for every key whether your copy already has the new value, still has the old
 one (take over the new one) or has a value of its own (check it). "Got it" stores the current state,
 "Later" shows the notice again at the next start (also View → Log format → New and changed predefined
-definitions…). The first start only remembers the current state.
+definitions…). The first start only remembers the current state. Default column widths
+(`width.<column>`) only affect the looks and are not compared: a definition whose widths alone changed
+is not reported, and widths are not listed among the changed keys.
 
 **Format** – `key = value` per line, `#` starts a comment line. Example (`cbs.log.def`):
 
