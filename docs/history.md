@@ -549,6 +549,9 @@ Notes for Claude, linked from `CLAUDE.md`.
    (208 in all). Checked in Excel 2016 via COM – this found that runs after a formatted one lose
    the cell style – and with a release `--export` of a test log (HTML, XLSX, CSV) with temporary
    settings.
+113. Release v1.6.0 (#72, #74, #75, #76, #77, #78, #80, #81, #82, #83). Published by Claude at the
+   owner's request: `release.ps1 1.6.0 -Yes` (draft), then the release notes and the publishing in
+   one `gh release edit`.
 
 ## Ideas not done yet (offered by the owner)
 - `--set "<name>"` command-line option for log sets (#27): would need the set loading, the file
