@@ -80,6 +80,10 @@ tickets or colleagues without RusTrace: every column is a spreadsheet column.
   sensible column widths (the message column wide); optional **Export with colors** – the row text
   and background of the highlight rules and of errors / warnings as in the table (light theme;
   with *🎨 Rule colors only* only those of the highlight rules, also in HTML and `--export`).
+  The text of the message matched by a **Text only** rule is colored too (#83). Excel cannot color
+  the background of a part of a cell, so in `.xlsx` the matched text is **bold** and has the
+  **background color of the rule as its text color** (a rule without a background: its text color),
+  darkened (on a dark row lightened) as far as needed to be readable.
   Excel limits: more than 1 048 576 rows continue on the next sheet (`Log`, `Log (2)`, …, every one
   with its header); a cell longer than 32 767 characters is cut with `…` and the status bar says how
   many were cut. The whole 400 MB test log: two sheets, 135 MB, about 8 s
@@ -95,7 +99,8 @@ tickets or colleagues without RusTrace: every column is a spreadsheet column.
   (`sc-status` …), `severity`, `rule`, `note`, `codes`, `raw`, `block`; empty cells are left out;
   Δ and numbers are JSON numbers
 - **HTML report** – one self-contained page (no scripts, no external files) with the summary
-  lines, a sticky header and the table, optionally in the colors of the table; multi-line
+  lines, a sticky header and the table, optionally in the colors of the table (rows and the text
+  matched by *Text only* rules, exactly as in the table); multi-line
   messages are collapsible – for e-mails or tickets where Excel is not wanted
 - **Presets**: type a name and **Save** to keep the current rows, format, options and column choice
   (e.g. "Errors for a ticket", "Full CSV for Power BI"); choose one from the list next time, 🗑

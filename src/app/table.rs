@@ -1,6 +1,7 @@
 //! The log table: row colors, highlighted text and the context menu.
 
 use crate::app::*;
+use crate::tabexport::MAX_MARKS_PER_RULE;
 
 impl App {
     /// Whole-row colors: (foreground, background).
@@ -84,7 +85,7 @@ impl App {
                 continue;
             }
             let (fg, bg) = r.rule.colors(self.dark);
-            for m in r.regex.find_iter(text).take(200) {
+            for m in r.regex.find_iter(text).take(MAX_MARKS_PER_RULE) {
                 if m.start() < m.end() {
                     spans.push(Span {
                         start: m.start(),

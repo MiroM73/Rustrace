@@ -541,6 +541,14 @@ Notes for Claude, linked from `CLAUDE.md`.
    `--export` follows the saved mode for colors only; a View menu item as well. Test
    `rule_colors_only_removes_the_severity_colors`; GUI check with test settings (both modes,
    restore, restart, `--errors`) and HTML / Excel export colors with the mode on and off.
+112. #83 *Text only* rules color the matched text in the Excel and HTML table export too (message
+   column, with **Export with colors**). Decided with the owner: Excel cannot color the background
+   of a part of a cell, so there the match is bold in the rule's background color (made readable);
+   HTML has the exact colors. Tests `marks_of_text_only_rules`, `text_only_matches_are_colored`,
+   `text_only_matches_are_bold_and_readable`, `match_colors_are_readable`, `marks_of_a_cut_cell`
+   (208 in all). Checked in Excel 2016 via COM – this found that runs after a formatted one lose
+   the cell style – and with a release `--export` of a test log (HTML, XLSX, CSV) with temporary
+   settings.
 
 ## Ideas not done yet (offered by the owner)
 - `--set "<name>"` command-line option for log sets (#27): would need the set loading, the file

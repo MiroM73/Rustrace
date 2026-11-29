@@ -1,10 +1,10 @@
 //! Minimal Excel (.xlsx) writer of the table export (#32, part 2): typed cells (dates, numbers,
 //! text), bold frozen header with AutoFilter, column widths, split over sheets at the row limit,
-//! cell truncation at the Excel limit, optional row colors. Streams the worksheet XML into a
+//! cell truncation at the Excel limit, optional colors of rows and of matched text. Streams the worksheet XML into a
 //! ZIP (`zip.rs`); styles and the workbook are written at the end.
 
 use super::zip::ZipWriter;
-use super::{Cell, Col, ColumnSpec, RowLook, TableSink};
+use super::{Cell, Col, ColumnSpec, Mark, Marks, RowLook, TableSink};
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::io::{self, Seek, Write};
@@ -19,7 +19,7 @@ const NS_REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/rela
 
 #[derive(Clone, Debug)]
 pub struct XlsxOptions {
-    /// Row colors of the highlight rules and severities.
+    /// Row colors of the highlight rules and severities, matches of "Text only" rules.
     pub colors: bool,
     /// Rows per sheet including the header (`MAX_ROWS`; smaller in tests).
     pub max_rows: usize,
@@ -375,12 +375,18 @@ impl<W: Write + Seek> XlsxWriter<W> {
                 .iter()
                 .map(|c| Cell::Text(c.title.clone().into()))
                 .collect();
-            self.write_row(&titles, Kind::Header, RowLook::default())?;
+            self.write_row(&titles, Kind::Header, RowLook::default(), None)?;
         }
         Ok(())
     }
 
-    fn write_row(&mut self, cells: &[Cell<'_>], kind: Kind, look: RowLook) -> io::Result<()> {
+    fn write_row(
+        &mut self,
+        cells: &[Cell<'_>],
+        kind: Kind,
+        look: RowLook,
+        marks: Option<&Marks>,
+    ) -> io::Result<()> {
         self.rows += 1;
         let r = self.rows;
         let (fg, bg) = if self.opts.colors {
@@ -422,19 +428,28 @@ impl<W: Write + Seek> XlsxWriter<W> {
                     let _ = write!(s, r#"<c r="{at}"{st}><v>{}</v></c>"#, excel_date(*ms));
                 }
                 Cell::Text(t) => {
-                    let _ = write!(
-                        s,
-                        r#"<c r="{at}"{st} t="inlineStr"><is><t xml:space="preserve">"#
-                    );
-                    if t.chars().nth(MAX_CELL_CHARS).is_some() {
-                        let cut: String = t.chars().take(MAX_CELL_CHARS - 1).collect();
-                        push_xml(&mut s, &cut);
-                        s.push('…');
-                        self.truncated += 1;
-                    } else {
-                        push_xml(&mut s, t);
+                    let _ = write!(s, r#"<c r="{at}"{st} t="inlineStr"><is>"#);
+                    // A text over the limit is cut, leaving one character for the "…".
+                    let cut = t
+                        .chars()
+                        .nth(MAX_CELL_CHARS)
+                        .and_then(|_| t.char_indices().nth(MAX_CELL_CHARS - 1).map(|(end, _)| end));
+                    self.truncated += usize::from(cut.is_some());
+                    let kept = &t[..cut.unwrap_or(t.len())];
+                    let more = if cut.is_some() { "…" } else { "" };
+                    match marks.filter(|m| self.opts.colors && m.cell == i) {
+                        Some(m) => {
+                            push_rich(&mut s, kept, &m.list, fg, bg);
+                            push_run(&mut s, more, false, fg);
+                        }
+                        None => {
+                            s.push_str(r#"<t xml:space="preserve">"#);
+                            push_xml(&mut s, kept);
+                            s.push_str(more);
+                            s.push_str("</t>");
+                        }
                     }
-                    s.push_str("</t></is></c>");
+                    s.push_str("</is></c>");
                 }
             }
         }
@@ -465,7 +480,7 @@ impl<W: Write + Seek> XlsxWriter<W> {
             } else {
                 Kind::General
             };
-            self.write_row(r, kind, RowLook::default())?;
+            self.write_row(r, kind, RowLook::default(), None)?;
         }
         self.rows = keep_rows;
         self.header = keep_header;
@@ -554,6 +569,85 @@ impl<W: Write + Seek> XlsxWriter<W> {
     }
 }
 
+/// A run of a rich text cell. Every run states its whole font: Excel does not give the runs
+/// after a formatted one the style of the cell.
+fn push_run(s: &mut String, text: &str, bold: bool, color: Option<[u8; 3]>) {
+    if text.is_empty() {
+        return;
+    }
+    // Excel is strict about the order of the font properties.
+    s.push_str(r#"<r><rPr><rFont val="Calibri"/><family val="2"/>"#);
+    if bold {
+        s.push_str("<b/>");
+    }
+    if let Some([r, g, b]) = color {
+        let _ = write!(s, r#"<color rgb="FF{r:02X}{g:02X}{b:02X}"/>"#);
+    }
+    s.push_str(r#"<sz val="11"/></rPr><t xml:space="preserve">"#);
+    push_xml(s, text);
+    s.push_str("</t></r>");
+}
+
+/// The runs of a text with matches of "Text only" rules; `fg` and `bg` are the colors of the
+/// cell. Excel cannot color the background of a part of a cell, so a match is bold, and its text
+/// color is the background color of its rule (without one the text color), made readable on the
+/// background of the cell.
+fn push_rich(s: &mut String, text: &str, marks: &[Mark], fg: Option<[u8; 3]>, bg: Option<[u8; 3]>) {
+    let background = bg.unwrap_or([255; 3]);
+    let mut at = 0;
+    for m in marks {
+        let (a, b) = (m.start.max(at), m.end.min(text.len()));
+        let Some(c) = rgb(m.bg.or(m.fg)) else {
+            continue;
+        };
+        if a >= b {
+            continue;
+        }
+        push_run(s, &text[at..a], false, fg);
+        push_run(s, &text[a..b], true, Some(readable(c, background)));
+        at = b;
+    }
+    push_run(s, &text[at..], false, fg);
+}
+
+/// Contrast ratio of two colors (WCAG), 1 to 21.
+fn contrast(a: [u8; 3], b: [u8; 3]) -> f32 {
+    let luminance = |c: [u8; 3]| {
+        let linear = |v: u8| {
+            let v = f32::from(v) / 255.0;
+            if v <= 0.04045 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * linear(c[0]) + 0.7152 * linear(c[1]) + 0.0722 * linear(c[2])
+    };
+    let (a, b) = (luminance(a), luminance(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+/// `color`, darkened (on a dark background lightened) as far as needed to be readable on
+/// `background` (contrast at least 4.5).
+fn readable(color: [u8; 3], background: [u8; 3]) -> [u8; 3] {
+    const STEPS: u16 = 20;
+    let (black, white) = ([0; 3], [255; 3]);
+    let target: [u8; 3] = if contrast(black, background) >= contrast(white, background) {
+        black
+    } else {
+        white
+    };
+    (0..=STEPS)
+        .map(|step| {
+            std::array::from_fn(|i| {
+                let mixed = u16::from(color[i]) * (STEPS - step) + u16::from(target[i]) * step;
+                (mixed / STEPS) as u8
+            })
+        })
+        .find(|&c| contrast(c, background) >= 4.5)
+        .unwrap_or(target)
+}
+
 impl<W: Write + Seek> TableSink for XlsxWriter<W> {
     fn header(&mut self, cols: &[ColumnSpec]) -> io::Result<()> {
         self.cols = cols.to_vec();
@@ -561,7 +655,11 @@ impl<W: Write + Seek> TableSink for XlsxWriter<W> {
         Ok(())
     }
 
-    fn row(&mut self, cells: &[Cell<'_>], look: RowLook) -> io::Result<()> {
+    fn wants_marks(&self) -> bool {
+        self.opts.colors
+    }
+
+    fn row(&mut self, cells: &[Cell<'_>], look: RowLook, marks: Option<&Marks>) -> io::Result<()> {
         if self.cols.len() < cells.len() {
             // No header row: the columns are only needed for the widths.
             self.cols = (0..cells.len())
@@ -575,12 +673,13 @@ impl<W: Write + Seek> TableSink for XlsxWriter<W> {
             self.end_sheet()?;
             self.open_data_sheet()?;
         }
-        self.write_row(cells, Kind::General, look)
+        self.write_row(cells, Kind::General, look, marks)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::tests::text_rule;
     use super::super::tests::{sample, specs};
     use super::super::*;
     use super::*;
@@ -706,6 +805,94 @@ mod tests {
         assert!(wb.contains(r#"localSheetId="1""#));
     }
 
+    #[test]
+    fn text_only_matches_are_bold_and_readable() {
+        let (white, blue) = ([255, 255, 255, 255], [60, 110, 200, 255]);
+        let mut ctx = super::super::tests::sample();
+        ctx.rules
+            .push(text_rule("0x[0-9]+", Some(white), Some(blue)));
+        let export = |colors| {
+            let opts = XlsxOptions {
+                colors,
+                ..Default::default()
+            };
+            let mut w = XlsxWriter::new(io::Cursor::new(Vec::new()), opts);
+            write_table(
+                &ctx,
+                &Rows::All(3),
+                &specs(&[Col::Component, Col::Message]),
+                true,
+                &mut w,
+                &Control::default(),
+            )
+            .unwrap();
+            unzip(&w.finish().unwrap().into_inner())["xl/worksheets/sheet1.xml"].clone()
+        };
+        let sheet = export(true);
+        // The error row has a dark background (8, 8, 8): the blue of the rule is lightened.
+        let [r, g, b] = readable([60, 110, 200], [8, 8, 8]);
+        let run = |bold: &str, color: &str, text: &str| {
+            format!(
+                r#"<r><rPr><rFont val="Calibri"/><family val="2"/>{bold}<color rgb="{color}"/><sz val="11"/></rPr><t xml:space="preserve">{text}</t></r>"#
+            )
+        };
+        // The text around the match keeps the text color of the row (9, 9, 9).
+        let rich = [
+            run("", "FF090909", "Failed, error "),
+            run("<b/>", &format!("FF{r:02X}{g:02X}{b:02X}"), "0x80070005"),
+            run("", "FF090909", "\nsecond line"),
+        ]
+        .concat();
+        assert!(sheet.contains(&format!("<is>{rich}</is>")), "{sheet}");
+        // A cell without a match and an export without colors have plain text.
+        assert!(sheet.contains(r#"<is><t xml:space="preserve">Download started</t></is>"#));
+        assert!(!export(false).contains("<r>"));
+    }
+
+    #[test]
+    fn match_colors_are_readable() {
+        let white = [255; 3];
+        let dark = [8, 8, 8];
+        assert_eq!(readable([0, 0, 150], white), [0, 0, 150]);
+        for color in [white, [130, 220, 130], [255, 230, 0], [60, 110, 200], dark] {
+            for background in [white, dark, [128, 128, 128], [200, 40, 40]] {
+                let c = readable(color, background);
+                assert!(
+                    contrast(c, background) >= 4.5,
+                    "{color:?} on {background:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn marks_of_a_cut_cell() {
+        let long = format!("é{}", "x".repeat(MAX_CELL_CHARS + 10));
+        let mut ctx = super::super::tests::context(crate::store::LogStore::from_entries([
+            super::super::tests::entry(1, "", crate::parser::Severity::Info, "", &long),
+        ]));
+        ctx.rules = vec![text_rule("x+", Some([0, 0, 150, 255]), None)];
+        let opts = XlsxOptions {
+            colors: true,
+            ..Default::default()
+        };
+        let mut w = XlsxWriter::new(io::Cursor::new(Vec::new()), opts);
+        write_table(
+            &ctx,
+            &Rows::All(1),
+            &specs(&[Col::Message]),
+            false,
+            &mut w,
+            &Control::default(),
+        )
+        .unwrap();
+        assert_eq!(w.truncated, 1);
+        let sheet = &unzip(&w.finish().unwrap().into_inner())["xl/worksheets/sheet1.xml"];
+        let kept = "x".repeat(MAX_CELL_CHARS - 2);
+        assert!(sheet.contains(&format!(">{kept}</t></r><r><rPr>")));
+        assert!(sheet.contains(r#"<t xml:space="preserve">…</t></r></is>"#));
+    }
+
     /// Writes a sample workbook (every column, colors, a split, a cut cell) for a check in Excel /
     /// LibreOffice: `RUSTRACE_XLSX_OUT=<file> cargo test xlsx_sample -- --ignored`.
     #[test]
@@ -728,8 +915,18 @@ mod tests {
         entries[2].severity = crate::parser::Severity::Error;
         entries[2].message = "Failed 0x80070005\nsecond line".into();
         entries[3].message = "=SUM(A1)".into();
+        entries[5].message = "Retry 0x80070002 <&> é ž, exit code 3\nsecond 0x1".into();
         entries[4].message = "y".repeat(MAX_CELL_CHARS + 5);
-        let ctx = super::super::tests::context(crate::store::LogStore::from_entries(entries));
+        let mut ctx = super::super::tests::context(crate::store::LogStore::from_entries(entries));
+        // "Text only" rules: on a plain row, on an error row and before a cut.
+        ctx.rules.extend([
+            text_rule(
+                "0x[0-9A-F]+",
+                Some([255, 255, 255, 255]),
+                Some([60, 110, 200, 255]),
+            ),
+            text_rule("exit code [0-9]+|y{20}", None, Some([255, 230, 0, 255])),
+        ]);
         let all = [
             Col::Line,
             Col::File,

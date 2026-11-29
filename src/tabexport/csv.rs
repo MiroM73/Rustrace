@@ -1,7 +1,7 @@
 //! CSV writer of the table export (#32): RFC 4180 quoting, separator, encoding, protection
 //! against formula injection.
 
-use super::{Cell, ColumnSpec, RowLook, TableSink};
+use super::{Cell, ColumnSpec, Marks, RowLook, TableSink};
 use serde::{Deserialize, Serialize};
 use std::io::{self, Write};
 
@@ -132,7 +132,12 @@ impl<W: Write> TableSink for CsvWriter<W> {
         self.end_line()
     }
 
-    fn row(&mut self, cells: &[Cell<'_>], _look: RowLook) -> io::Result<()> {
+    fn row(
+        &mut self,
+        cells: &[Cell<'_>],
+        _look: RowLook,
+        _marks: Option<&Marks>,
+    ) -> io::Result<()> {
         let decimal = self.opts.decimal;
         for c in cells {
             // Numbers and dates are never formulas; only free text is guarded.

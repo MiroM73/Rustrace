@@ -171,7 +171,8 @@ The logs of one troubleshooting scenario in one step – details in [Log sets](l
 *Highlighting → Highlight rules, Ctrl+H*
 
 - any number of rules: plain text or **regex**, optional case sensitivity
-- scope **Whole row** (text + background color of the row) or **Text only** (colors just the match in the message)
+- scope **Whole row** (text + background color of the row) or **Text only** (colors just the match in the message,
+  also in the Excel and HTML table export; see [export](export.md))
 - optionally match the Component column as well (and the extra columns of a log definition)
 - optionally set the **Severity** of the matching rows (*Info / Warning / Error*, default
   *(unchanged)*; #50): the row is then really an info / warning / error – the Info / Warnings /

@@ -454,10 +454,78 @@ pub struct RowLook {
     pub bg: Option<[u8; 4]>,
 }
 
+/// Matches of one "Text only" rule colored in one text (the table and the exports).
+pub const MAX_MARKS_PER_RULE: usize = 200;
+
+/// A piece of the message colored by "Text only" highlight rules (byte offsets).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Mark {
+    pub start: usize,
+    pub end: usize,
+    pub fg: Option<[u8; 4]>,
+    pub bg: Option<[u8; 4]>,
+}
+
+/// The marks of one row: the cell they belong to and the pieces, in order and without overlaps.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Marks {
+    pub cell: usize,
+    pub list: Vec<Mark>,
+}
+
+/// The pieces of `text` colored by the "Text only" rules, as in the table: where matches
+/// overlap, the first rule of the list wins, separately for the text color and the background.
+pub fn text_marks(rules: &[RuleInfo], text: &str) -> Vec<Mark> {
+    // Per rule with a match (the last rule first): its colors, its matches and the next one.
+    let mut found = Vec::new();
+    let mut cuts = Vec::new();
+    for r in rules.iter().rev() {
+        if r.row || (r.fg.is_none() && r.bg.is_none()) {
+            continue;
+        }
+        let hits: Vec<(usize, usize)> = r
+            .regex
+            .find_iter(text)
+            .take(MAX_MARKS_PER_RULE)
+            .filter(|m| m.start() < m.end())
+            .map(|m| (m.start(), m.end()))
+            .collect();
+        if !hits.is_empty() {
+            cuts.extend(hits.iter().flat_map(|&(a, b)| [a, b]));
+            found.push((r.fg, r.bg, hits, 0));
+        }
+    }
+    cuts.sort_unstable();
+    cuts.dedup();
+    let mut marks = Vec::new();
+    for w in cuts.windows(2) {
+        let (start, end) = (w[0], w[1]);
+        let (mut fg, mut bg) = (None, None);
+        // The matches of one rule do not overlap, so its position only moves forward.
+        for (rule_fg, rule_bg, hits, next) in &mut found {
+            while hits.get(*next).is_some_and(|h| h.1 <= start) {
+                *next += 1;
+            }
+            if hits.get(*next).is_some_and(|h| h.0 <= start) {
+                fg = rule_fg.or(fg);
+                bg = rule_bg.or(bg);
+            }
+        }
+        if fg.is_some() || bg.is_some() {
+            marks.push(Mark { start, end, fg, bg });
+        }
+    }
+    marks
+}
+
 /// Receives the rows (one writer per file format).
 pub trait TableSink {
     fn header(&mut self, cols: &[ColumnSpec]) -> io::Result<()>;
-    fn row(&mut self, cells: &[Cell<'_>], look: RowLook) -> io::Result<()>;
+    fn row(&mut self, cells: &[Cell<'_>], look: RowLook, marks: Option<&Marks>) -> io::Result<()>;
+    /// Whether the output shows the matches of "Text only" rules (`row` gets them then).
+    fn wants_marks(&self) -> bool {
+        false
+    }
 }
 
 /// Progress and cancel flag shared with the UI.
@@ -685,13 +753,24 @@ pub fn write_table_stats(
         sink.header(cols)?;
     }
     let mut maker = CellMaker::new(ctx);
+    // The "Text only" rules color the message, like in the table.
+    let marked = (sink.wants_marks() && ctx.rules.iter().any(|r| !r.row))
+        .then(|| cols.iter().position(|c| c.col == Col::Message))
+        .flatten();
     let mut n = 0;
     for (idx, block) in rows.iter() {
         if idx >= ctx.store.len() {
             continue;
         }
         let (cells, look) = maker.row(cols, idx, block);
-        sink.row(&cells, look)?;
+        let marks = marked.and_then(|cell| match &cells[cell] {
+            Cell::Text(t) => {
+                let list = text_marks(&ctx.rules, t);
+                (!list.is_empty()).then_some(Marks { cell, list })
+            }
+            _ => None,
+        });
+        sink.row(&cells, look, marks.as_ref())?;
         if let Some(s) = stats.as_deref_mut() {
             s.add(&ctx.store.at(idx));
         }
@@ -850,12 +929,61 @@ pub(crate) mod tests {
             self.0.push(cols.iter().map(|c| c.title.clone()).collect());
             Ok(())
         }
-        fn row(&mut self, cells: &[Cell<'_>], look: RowLook) -> io::Result<()> {
+        fn row(
+            &mut self,
+            cells: &[Cell<'_>],
+            look: RowLook,
+            _marks: Option<&Marks>,
+        ) -> io::Result<()> {
             self.0
                 .push(cells.iter().map(|c| c.text('.').into_owned()).collect());
             self.1.push(look);
             Ok(())
         }
+    }
+
+    /// A "Text only" rule.
+    pub fn text_rule(pattern: &str, fg: Option<[u8; 4]>, bg: Option<[u8; 4]>) -> RuleInfo {
+        RuleInfo {
+            name: pattern.into(),
+            regex: Regex::new(pattern).unwrap(),
+            row: false,
+            match_component: false,
+            fg,
+            bg,
+        }
+    }
+
+    #[test]
+    fn marks_of_text_only_rules() {
+        let (red, blue, green) = ([200, 0, 0, 255], [0, 0, 200, 255], [0, 200, 0, 255]);
+        let mut whole_row = text_rule("error", Some(red), None);
+        whole_row.row = true;
+        let rules = [
+            whole_row,
+            // The first "Text only" rule wins where it sets a color.
+            text_rule("0x[0-9]+", Some(red), None),
+            text_rule("error 0x", Some(green), Some(blue)),
+            text_rule("é", None, None),
+        ];
+        let mark = |start, end, fg, bg| Mark {
+            start,
+            end,
+            fg: Some(fg),
+            bg,
+        };
+        assert_eq!(
+            text_marks(&rules, "é error 0x15, 0x2"),
+            [
+                mark(3, 9, green, Some(blue)),
+                mark(9, 11, red, Some(blue)),
+                mark(11, 13, red, None),
+                mark(15, 18, red, None),
+            ]
+        );
+        assert!(text_marks(&rules, "nothing here").is_empty());
+        // Empty matches color nothing.
+        assert!(text_marks(&[text_rule("x*", Some(red), None)], "abc").is_empty());
     }
 
     #[test]

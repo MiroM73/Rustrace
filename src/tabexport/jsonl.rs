@@ -2,7 +2,7 @@
 //! Log Analytics or Splunk ingestion. Keys are stable machine names (`line`, `datetime`,
 //! `message`, the extra column names …); dates are always ISO; empty cells are left out.
 
-use super::{Cell, ColumnSpec, RowLook, TableSink};
+use super::{Cell, ColumnSpec, Marks, RowLook, TableSink};
 use crate::store::ms_to_iso;
 use std::io::{self, Write};
 
@@ -37,7 +37,12 @@ impl<W: Write> TableSink for JsonlWriter<W> {
         Ok(())
     }
 
-    fn row(&mut self, cells: &[Cell<'_>], _look: RowLook) -> io::Result<()> {
+    fn row(
+        &mut self,
+        cells: &[Cell<'_>],
+        _look: RowLook,
+        _marks: Option<&Marks>,
+    ) -> io::Result<()> {
         self.line.clear();
         self.line.push('{');
         let mut first = true;

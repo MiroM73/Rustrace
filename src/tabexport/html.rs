@@ -2,8 +2,9 @@
 //! external files) with a colored table – for e-mails or tickets where Excel is not wanted.
 //! Multi-line cells are collapsible (`<details>`).
 
-use super::{Cell, ColumnSpec, RowLook, TableSink};
+use super::{Cell, ColumnSpec, Mark, Marks, RowLook, TableSink};
 use std::io::{self, Write};
+use std::ops::Range;
 
 pub struct HtmlWriter<W: Write> {
     out: W,
@@ -26,6 +27,35 @@ fn esc(out: &mut String, s: &str) {
 
 fn css(c: [u8; 4]) -> String {
     format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2])
+}
+
+/// The CSS declarations of the colors that are set.
+fn style(out: &mut String, fg: Option<[u8; 4]>, bg: Option<[u8; 4]>) {
+    if let Some(c) = fg {
+        out.push_str(&format!("color:{};", css(c)));
+    }
+    if let Some(c) = bg {
+        out.push_str(&format!("background:{};", css(c)));
+    }
+}
+
+/// `text[part]` escaped, the marked pieces of it in their colors.
+fn esc_marked(out: &mut String, text: &str, part: Range<usize>, marks: &[Mark]) {
+    let mut at = part.start;
+    for m in marks {
+        let (a, b) = (m.start.max(at), m.end.min(part.end));
+        if a >= b {
+            continue;
+        }
+        esc(out, &text[at..a]);
+        out.push_str("<span style=\"");
+        style(out, m.fg, m.bg);
+        out.push_str("\">");
+        esc(out, &text[a..b]);
+        out.push_str("</span>");
+        at = b;
+    }
+    esc(out, &text[at..part.end]);
 }
 
 impl<W: Write> HtmlWriter<W> {
@@ -92,23 +122,22 @@ impl<W: Write> TableSink for HtmlWriter<W> {
         self.out.write_all(s.as_bytes())
     }
 
-    fn row(&mut self, cells: &[Cell<'_>], look: RowLook) -> io::Result<()> {
+    fn wants_marks(&self) -> bool {
+        self.colors
+    }
+
+    fn row(&mut self, cells: &[Cell<'_>], look: RowLook, marks: Option<&Marks>) -> io::Result<()> {
         self.body()?;
         let mut s = std::mem::take(&mut self.buf);
         s.clear();
         s.push_str("<tr");
         if self.colors && (look.fg.is_some() || look.bg.is_some()) {
             s.push_str(" style=\"");
-            if let Some(c) = look.fg {
-                s.push_str(&format!("color:{};", css(c)));
-            }
-            if let Some(c) = look.bg {
-                s.push_str(&format!("background:{};", css(c)));
-            }
+            style(&mut s, look.fg, look.bg);
             s.push('"');
         }
         s.push('>');
-        for c in cells {
+        for (i, c) in cells.iter().enumerate() {
             let class = match c {
                 Cell::Int(_) | Cell::Seconds(_) => " class=\"n\"",
                 Cell::Date { .. } => " class=\"d\"",
@@ -118,16 +147,18 @@ impl<W: Write> TableSink for HtmlWriter<W> {
             s.push_str(class);
             s.push('>');
             let text = c.text('.');
+            let marks = marks.filter(|m| m.cell == i).map_or(&[][..], |m| &m.list);
             match text.split_once('\n') {
                 // Multi-line: the first line opens the rest.
                 Some((first, rest)) => {
                     s.push_str("<details><summary>");
-                    esc(&mut s, first.trim_end_matches('\r'));
+                    let first = first.trim_end_matches('\r').len();
+                    esc_marked(&mut s, &text, 0..first, marks);
                     s.push_str("</summary><pre>");
-                    esc(&mut s, rest);
+                    esc_marked(&mut s, &text, text.len() - rest.len()..text.len(), marks);
                     s.push_str("</pre></details>");
                 }
-                None => esc(&mut s, &text),
+                None => esc_marked(&mut s, &text, 0..text.len(), marks),
             }
             s.push_str("</td>");
         }
@@ -140,7 +171,7 @@ impl<W: Write> TableSink for HtmlWriter<W> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::{sample, specs};
+    use super::super::tests::{sample, specs, text_rule};
     use super::super::*;
     use super::*;
 
@@ -171,5 +202,45 @@ mod tests {
         assert!(html.contains("<td class=\"n\">1</td>"));
         assert!(html.trim_end().ends_with("</body></html>"));
         assert!(!html.contains("<script"));
+    }
+
+    #[test]
+    fn text_only_matches_are_colored() {
+        let mut ctx = sample();
+        // Across the line break of the second entry, and a piece to escape in the third.
+        ctx.rules.push(text_rule(
+            r"0x80070005\nsecond|<?SUM",
+            Some([255, 255, 255, 255]),
+            Some([0, 0, 255, 255]),
+        ));
+        let export = |colors| {
+            let mut w = HtmlWriter::new(Vec::new(), "t", &[], colors).unwrap();
+            write_table(
+                &ctx,
+                &Rows::All(3),
+                &specs(&[Col::Component, Col::Message]),
+                true,
+                &mut w,
+                &Control::default(),
+            )
+            .unwrap();
+            String::from_utf8(w.finish().unwrap()).unwrap()
+        };
+        let span =
+            |t: &str| format!("<span style=\"color:#ffffff;background:#0000ff;\">{t}</span>");
+        let html = export(true);
+        assert!(
+            html.contains(&format!(
+                "<details><summary>Failed, error {}</summary><pre>{} line</pre></details>",
+                span("0x80070005"),
+                span("second")
+            )),
+            "{html}"
+        );
+        assert!(
+            html.contains(&format!("<td>={}(A1)</td>", span("SUM"))),
+            "{html}"
+        );
+        assert!(!export(false).contains("<span"));
     }
 }
