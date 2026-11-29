@@ -550,6 +550,8 @@ pub struct SessionState {
     pub show_sev: [bool; 3],
     /// "Only highlighted rows" filter (#71).
     pub rules_only: bool,
+    /// "Rule colors only" (#82) switched off for this run by `--errors` / `--warnings`.
+    pub rule_colors_suspended: bool,
     pub col_filters: Vec<(ColumnKind, String)>,
     pub time_from: String,
     pub time_to: String,
@@ -907,6 +909,7 @@ mod tests {
             selected: Some(42),
             search_text: "error".into(),
             show_sev: [true, false, true],
+            rule_colors_suspended: true,
             col_filters: vec![
                 (ColumnKind::Role(Role::Component), "ccm".into()),
                 (ColumnKind::Extra(2), "!x|y".into()),

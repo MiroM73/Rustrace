@@ -103,6 +103,9 @@ impl App {
             self.rules_baseline.clear();
             self.recompile_rules();
         }
+        if old.rule_colors_only != self.cfg.rule_colors_only {
+            self.rule_colors_changed();
+        }
         if old.overview != self.cfg.overview {
             self.overview_changed_from(0);
         }

@@ -127,8 +127,10 @@ impl App {
 
             ui.separator();
             let mut sev_changed = false;
-            // Not used while only the rows of the highlight rules are shown (#71).
-            ui.add_enabled_ui(!self.rules_only, |ui| {
+            // Not used while only the rows of the highlight rules are shown (#71) and in the
+            // "Rule colors only" mode (#82).
+            let mut rule_colors = self.rule_colors_only();
+            ui.add_enabled_ui(!self.rules_only && !rule_colors, |ui| {
                 sev_changed |= ui
                     .toggle_value(
                         &mut self.show_sev[0],
@@ -148,6 +150,16 @@ impl App {
                     )
                     .changed();
             });
+            if ui
+                .toggle_value(
+                    &mut rule_colors,
+                    format!("🎨 {}", t!("toolbar.rule_colors_only")),
+                )
+                .on_hover_text(t!("toolbar.rule_colors_only.tip"))
+                .changed()
+            {
+                self.set_rule_colors_only(rule_colors);
+            }
             if ui
                 .toggle_value(
                     &mut self.rules_only,

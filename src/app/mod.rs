@@ -297,6 +297,9 @@ pub struct App {
     bookmarks_only: bool,
     /// Only rows matched by a highlight rule are shown (#71).
     rules_only: bool,
+    /// A severity option of the command line switched "Rule colors only" (#82) off in this
+    /// window; the saved setting stays.
+    rule_colors_suspended: bool,
     bookmarks_win: ToolWindow,
     /// Files of the view before it was opened again; the next full read moves the bookmarks to
     /// the new file ids.
@@ -549,6 +552,7 @@ impl App {
             bookmarks_gen: 0,
             bookmarks_only: false,
             rules_only: false,
+            rule_colors_suspended: false,
             bookmarks_win: ToolWindow::new("bookmarks_window"),
             bookmark_files: None,
             time_ref: None,

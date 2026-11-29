@@ -160,6 +160,8 @@ impl App {
             return;
         };
         let summary = self.selection_summary();
+        // "Rule colors only" (#82): the severity is named without its color.
+        let plain_severity = self.rule_colors_only();
         ui.horizontal_wrapped(|ui| {
             if let Some(s) = summary {
                 ui.colored_label(ui.visuals().strong_text_color(), format!("☑ {s}"))
@@ -199,6 +201,11 @@ impl App {
                 ),
                 Severity::Warning => (t!("severity.warning"), Color32::from_rgb(200, 160, 0)),
                 Severity::Info => (t!("severity.info"), ui.visuals().text_color()),
+            };
+            let col = if plain_severity {
+                ui.visuals().text_color()
+            } else {
+                col
             };
             ui.colored_label(col, txt);
             // Search matches in the column values are highlighted like in the table (#44).

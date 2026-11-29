@@ -40,6 +40,8 @@ Feature index (file → section of `docs/architecture.md`):
 - Several logs merged by time – `src/merge.rs` → Merged logs
 - Log sets (File → Open / Save as log set, `.set` files, variables, remote computer) – `src/logset.rs`,
   `src/logsetsave.rs`, `dialogs/logsets.rs`, `dialogs/savelogset.rs` → Log sets
+- Rule colors only mode (#82, `Config::rule_colors_only`, `App::rule_colors_only`) – `app/filter.rs`,
+  `app/table.rs`, `app/strip.rs`, `app/details.rs` → Filtering
 - Rotated parts, rotation while watching – `src/parser.rs` → Rotated logs
 - Compact store, temp file, memory limit – `src/store.rs`, `app/loading.rs` → Compact storage, Memory limits
 - Details pane message / raw line – `app/details.rs` → Raw line
@@ -108,7 +110,7 @@ Feature index (file → section of `docs/architecture.md`):
   `egui::MenuBar::new().ui(..)`, `ui.close()`, `egui::Id::unique(..)` (not `Id::new`).
 
 ## Commands
-- `cargo build --release` → `target\release\rustrace.exe`; `cargo test` (202 tests; what they
+- `cargo build --release` → `target\release\rustrace.exe`; `cargo test` (203 tests; what they
   cover: `docs/architecture.md` → Tests and benchmarks).
 - `cargo fmt` + `cargo clippy --all-targets --locked -- -D warnings` – the code is rustfmt-clean and
   clippy-clean; CI (`.github/workflows/ci.yml`) fails otherwise. Formatting-only commits go into

@@ -191,7 +191,7 @@ The logs of one troubleshooting scenario in one step – details in [Log sets](l
   the set you choose, ⬆ ⬇ move rules inside it. **📚 Add built-in set** adds ready-made sets:
   *CBS / DISM servicing* (bound to CBS and DISM logs), *MSI installation* (bound to MSI verbose
   logs) and *SCCM client troubleshooting*. *Create a rule for the component* (right-click) adds the
-  rule to the set shown. The *🖍 Highlighted* filter (#71) and the export criterion *Highlight
+  rule to the set shown. The *🖍 Only highlighted* filter (#71) and the export criterion *Highlight
   rules* use the rules of the active sets, and so do `--export` and the Rule column of the
   table export (the log definition of the exported file decides about bound sets)
 - **💾 Save as new set** (#78): make a new set out of an existing one without changing the
@@ -228,6 +228,21 @@ The logs of one troubleshooting scenario in one step – details in [Log sets](l
     MSI rules of a guide
 - error / warning / search match, bookmark and long-gap (Δ column) colors are configurable
   (Highlighting → Colors…)
+- **🎨 Rule colors only** in the toolbar, after *Errors* (also View → Color rows only by the
+  highlight rules; #82): the log is colored **only by the highlight rules** of the active sets, so
+  e.g. a *Text only* rule `\berror\b\s+(-?[1-9]|0x0*[1-9a-fA-F])` marks the real error codes
+  while a row with `error 0` stays plain although it counts as an error. While it is on:
+  - the *Info* / *Warnings* / *Errors* buttons are greyed out and hide nothing; the search
+    filter, column filters, time range and bookmarks still apply
+  - the red / yellow severity colors are off in the table, in the overview strip and in the
+    details pane (the severity is still named there)
+  - the table export (Excel and HTML colors, also `--export`) colors rows only by the rules
+  - it is independent of *Only highlighted*: with both on, only the rows matched by a rule are
+    shown, colored only by the rules
+
+  Turning it off brings the colors and the Info / Warnings / Errors buttons back as they were.
+  The mode is remembered after a restart (and shared by running windows like the other settings).
+  `--errors` / `--warnings` switch it off for that window only, so the asked for rows are shown.
 - right-click a row: copy, search component, create a rule for the component, explain error code
 
 ## Themes
@@ -304,8 +319,8 @@ The logs of one troubleshooting scenario in one step – details in [Log sets](l
   (400 MB / 1.9 M records: no frame over ~7 ms while typing, before ~160 ms per character).
   After an auto refresh only the new rows are filtered and the match count is updated, never
   recounted over the whole log
-- Info / Warnings / Errors toggles
-- **🖍 Highlighted** in the toolbar (also View → Show only rows matched by a highlight rule; #71)
+- Info / Warnings / Errors toggles (not used with *🎨 Rule colors only*, see Highlight rules)
+- **🖍 Only highlighted** in the toolbar (also View → Show only rows matched by a highlight rule; #71)
   shows only the rows that at least one enabled highlight rule matches (message text, and for a
   whole-row rule with *Also component* the other columns too – the same rows the rules color and
   the export treats as highlighted). The Info / Warnings / Errors toggles are greyed out and not

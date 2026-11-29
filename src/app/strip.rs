@@ -31,6 +31,9 @@ impl App {
             MARK_BOOKMARK
         } else if o.search && self.is_match.get(idx) {
             MARK_SEARCH
+        } else if self.rule_colors_only() {
+            // No severity marks (#82).
+            0
         } else {
             match self.entries.severity(idx) {
                 Severity::Error if o.errors => MARK_ERROR,

@@ -204,12 +204,7 @@ impl App {
                     .time_ref
                     .map_or(DeltaFrom::Previous, |(r, _, _)| DeltaFrom::Reference(r)),
             },
-            severity_colors: if self.cfg.color_by_severity {
-                let p = self.cfg.palette(false);
-                [Some(p.warning), Some(p.error)]
-            } else {
-                [None, None]
-            },
+            severity_colors: self.cfg.export_severity_colors(self.rule_colors_only()),
         }
     }
 
@@ -440,13 +435,14 @@ impl App {
                 format!("{} ({mode})", self.search_text),
             ));
         }
+        let show_sev = self.shown_severities();
         let shown: Vec<String> = [
             ("severity.info.plural", 0),
             ("severity.warning.plural", 1),
             ("severity.error.plural", 2),
         ]
         .iter()
-        .filter(|(_, i)| self.show_sev[*i])
+        .filter(|(_, i)| show_sev[*i])
         .map(|(k, _)| t!(k))
         .collect();
         info.push((t!("tabexport.sum.severities"), shown.join(", ")));

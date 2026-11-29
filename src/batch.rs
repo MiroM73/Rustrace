@@ -231,7 +231,6 @@ pub fn export(
             ),
         ));
     }
-    let palette = cfg.palette(false);
     let html_info = info.iter().map(|(k, v)| format!("{k}: {v}")).collect();
     let job = tabexport::Job {
         ctx: tabexport::Context {
@@ -258,11 +257,7 @@ pub fn export(
             },
             date_layout: (!s.iso_dates).then(|| crate::colfilter::DateLayout::new(&date_pattern)),
             delta: DeltaFrom::Previous,
-            severity_colors: if cfg.color_by_severity {
-                [Some(palette.warning), Some(palette.error)]
-            } else {
-                [None, None]
-            },
+            severity_colors: cfg.export_severity_colors(cfg.rule_colors_only),
         },
         json_keys: cols
             .iter()

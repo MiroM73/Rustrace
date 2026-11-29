@@ -533,6 +533,14 @@ Notes for Claude, linked from `CLAUDE.md`.
    `width.` keys (every upgrading user would have got a list of them), and its Before / Now / Your
    copy values no longer sit lower than the key names; looked at with test configs (widths only =
    no window; other changes, with and without an own copy).
+111. #82 *🎨 Rule colors only* (toolbar after Errors / View menu, remembered): rows colored only
+   by the highlight rules – no severity colors in the table, overview strip, details pane and
+   table export, Info / Warnings / Errors greyed out and not filtering; *🖍 Highlighted* renamed
+   to *Only highlighted*, both independent. Decided with the owner: the other filters still
+   apply; `--errors` / `--warnings` switch the mode off for that window without saving;
+   `--export` follows the saved mode for colors only; a View menu item as well. Test
+   `rule_colors_only_removes_the_severity_colors`; GUI check with test settings (both modes,
+   restore, restart, `--errors`) and HTML / Excel export colors with the mode on and off.
 
 ## Ideas not done yet (offered by the owner)
 - `--set "<name>"` command-line option for log sets (#27): would need the set loading, the file

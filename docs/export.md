@@ -78,7 +78,8 @@ tickets or colleagues without RusTrace: every column is a spreadsheet column.
   filterable by date), line numbers, block numbers and Δ (seconds) are numbers, everything else is
   text (log text is never evaluated as a formula); bold **frozen header row with AutoFilter**,
   sensible column widths (the message column wide); optional **Export with colors** – the row text
-  and background of the highlight rules and of errors / warnings as in the table (light theme).
+  and background of the highlight rules and of errors / warnings as in the table (light theme;
+  with *🎨 Rule colors only* only those of the highlight rules, also in HTML and `--export`).
   Excel limits: more than 1 048 576 rows continue on the next sheet (`Log`, `Log (2)`, …, every one
   with its header); a cell longer than 32 767 characters is cut with `…` and the status bar says how
   many were cut. The whole 400 MB test log: two sheets, 135 MB, about 8 s

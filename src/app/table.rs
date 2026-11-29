@@ -20,7 +20,7 @@ impl App {
                 );
             }
         }
-        if self.cfg.color_by_severity {
+        if self.cfg.colors_by_severity(self.rule_colors_only()) {
             let p = self.cfg.palette(self.dark);
             let pair = match e.severity {
                 Severity::Error => Some(p.error),

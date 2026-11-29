@@ -218,6 +218,13 @@ impl App {
                     {
                         self.refilter_from(0);
                     }
+                    let mut rule_colors = self.rule_colors_only();
+                    if ui
+                        .checkbox(&mut rule_colors, t!("toolbar.rule_colors_only.tip"))
+                        .changed()
+                    {
+                        self.set_rule_colors_only(rule_colors);
+                    }
                     if ui
                         .checkbox(&mut self.rules_only, t!("toolbar.rules_only.tip"))
                         .changed()

@@ -404,6 +404,9 @@ pub struct Config {
     /// Severity from the words error/fail/warn for entries without a type.
     pub keyword_severity: bool,
     pub color_by_severity: bool,
+    /// "Rule colors only" (#82): rows are colored only by the highlight rules and the Info /
+    /// Warnings / Errors toggles do not filter.
+    pub rule_colors_only: bool,
     pub error_fg: [u8; 4],
     pub error_bg: [u8; 4],
     pub warning_fg: [u8; 4],
@@ -524,6 +527,7 @@ impl Default for Config {
             auto_scroll: true,
             keyword_severity: true,
             color_by_severity: true,
+            rule_colors_only: false,
             // Colors as in CMTrace: error = red background, warning = yellow.
             error_fg: [255, 255, 0, 255],
             error_bg: [200, 30, 30, 255],
@@ -640,6 +644,26 @@ impl Config {
                 ..Default::default()
             },
         ]
+    }
+
+    /// Warning and error rows get their severity colors: switched on in Highlighting → Colors
+    /// and not in the "Rule colors only" mode (#82).
+    pub fn colors_by_severity(&self, rule_colors_only: bool) -> bool {
+        self.color_by_severity && !rule_colors_only
+    }
+
+    /// (text, background) of warning and error rows in an exported table (light theme: the
+    /// background of a spreadsheet is white); none when rows are not colored by severity.
+    pub fn export_severity_colors(
+        &self,
+        rule_colors_only: bool,
+    ) -> [Option<([u8; 4], [u8; 4])>; 2] {
+        if self.colors_by_severity(rule_colors_only) {
+            let p = self.palette(false);
+            [Some(p.warning), Some(p.error)]
+        } else {
+            [None, None]
+        }
     }
 
     pub fn path() -> Option<PathBuf> {
@@ -1093,6 +1117,29 @@ mod tests {
         // Ids are compared without regard to case, any of several logs counts.
         assert_eq!(names(&["CBS", "iis"]), ["all", "cbs", "iis"]);
         assert_eq!(names(&["other"]), ["all"]);
+    }
+
+    #[test]
+    fn rule_colors_only_removes_the_severity_colors() {
+        // Settings of an older version: the mode is off.
+        let mut cfg = Config::parse("{}").unwrap();
+        assert!(!cfg.rule_colors_only);
+        let p = cfg.palette(false);
+        assert!(cfg.colors_by_severity(false));
+        assert_eq!(
+            cfg.export_severity_colors(false),
+            [Some(p.warning), Some(p.error)]
+        );
+        // The mode wins over "Color rows by severity".
+        assert!(!cfg.colors_by_severity(true));
+        assert_eq!(cfg.export_severity_colors(true), [None, None]);
+        cfg.color_by_severity = false;
+        assert!(!cfg.colors_by_severity(false));
+        assert_eq!(cfg.export_severity_colors(false), [None, None]);
+        // It is remembered.
+        cfg.rule_colors_only = true;
+        let json = cfg.to_value().to_string();
+        assert!(Config::parse(&json).unwrap().rule_colors_only);
     }
 
     #[test]

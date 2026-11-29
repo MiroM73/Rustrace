@@ -177,6 +177,7 @@ impl App {
             filter_mode: self.filter_mode,
             show_sev: self.show_sev,
             rules_only: self.rules_only,
+            rule_colors_suspended: self.rule_colors_suspended,
             col_filters: self
                 .col_filter_text
                 .iter()
@@ -200,6 +201,7 @@ impl App {
         self.filter_mode = state.filter_mode;
         self.show_sev = state.show_sev;
         self.rules_only = state.rules_only;
+        self.rule_colors_suspended = state.rule_colors_suspended;
         self.time_from = state.time_from.clone();
         self.time_to = state.time_to.clone();
         self.apply_time_range();

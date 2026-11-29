@@ -28,6 +28,8 @@ impl App {
         }
         if let Some(s) = view.severity {
             self.show_sev = s.show_sev();
+            // The asked for filter applies even when "Rule colors only" (#82) is saved as on.
+            self.rule_colors_suspended = true;
         }
         if let Some(follow) = view.follow {
             self.cfg.auto_scroll = follow;

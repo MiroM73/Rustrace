@@ -261,12 +261,46 @@ impl App {
         }
     }
 
+    /// "Rule colors only" (#82) applies in this window.
+    pub(in crate::app) fn rule_colors_only(&self) -> bool {
+        self.cfg.rule_colors_only && !self.rule_colors_suspended
+    }
+
+    /// "Rule colors only" switched by the user (toolbar, View menu): saved.
+    pub(in crate::app) fn set_rule_colors_only(&mut self, on: bool) {
+        self.cfg.rule_colors_only = on;
+        self.rule_colors_suspended = false;
+        self.cfg_dirty = true;
+        self.rule_colors_changed();
+    }
+
+    /// Updates what a change of "Rule colors only" affects besides the colors drawn every
+    /// frame.
+    pub(in crate::app) fn rule_colors_changed(&mut self) {
+        self.overview_changed_from(0);
+        // The rows change only when a severity is hidden and the toggles are in use. Otherwise
+        // the table stays as it is (no jump back to the selected row).
+        if self.show_sev != [true; 3] && !self.rules_only {
+            self.refilter_from(0);
+        }
+    }
+
+    /// Info, warning, error as the filter uses them: everything while "Rule colors only" is on
+    /// (the toggles keep their state for later).
+    pub(in crate::app) fn shown_severities(&self) -> [bool; 3] {
+        if self.rule_colors_only() {
+            [true; 3]
+        } else {
+            self.show_sev
+        }
+    }
+
     /// Everything the filter depends on, for the filter run.
     fn filter_spec(&self) -> FilterSpec {
         FilterSpec {
             search: self.search_re.clone(),
             filter_mode: self.filter_mode,
-            show_sev: self.show_sev,
+            show_sev: self.shown_severities(),
             time_range: self.time_range,
             columns: self.col_filters.clone(),
             file_labels: self.file_labels.clone(),

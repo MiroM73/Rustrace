@@ -15,7 +15,7 @@ rustrace [OPTIONS] [FILE]...
 | `--regex` | Treat `--search` as a regular expression. |
 | `--case` | Case-sensitive search. |
 | `--filter` | Filter mode: show only the rows matching `--search`. |
-| `--errors` / `--warnings` | Show only errors / errors and warnings. |
+| `--errors` / `--warnings` | Show only errors / errors and warnings. A saved *Rule colors only* mode is off in that window (the setting stays; `--export` still colors only by the rules then). |
 | `--from <TIME>` / `--to <TIME>` | Time range (`--to` inclusive, a date alone = the whole day). The same formats as the time range in the toolbar: ISO (`2026-10-27 13:05:30`, `2026-10-27T13:05`, `2026-10-27`) always, or the date order of the UI language (e.g. `27.10.2026 13:05` in Slovak). |
 | `--tail` / `--no-follow` | Follow / do not follow the end of the log (default: the "Follow end" setting; the options set it like the toolbar checkbox). |
 | `--merge` | Open several FILEs as one view merged by time. Several FILEs are merged also without it (the same as opening or dropping several files), the option just makes it explicit. |
