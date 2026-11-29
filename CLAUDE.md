@@ -47,6 +47,8 @@ Feature index (file → section of `docs/architecture.md`):
 - Search, filters, background re-filter, date column filter, column filter AND / NOT (#61),
   interned-value tables / narrowing / search cache / `u32` rows (#33) – `src/filter.rs`, `src/colfilter.rs`, `app/filter.rs` → Filtering
 - Table, horizontal scrolling, column filters, empty plain-text columns hidden (#49) – `app/table.rs`, `app/loading.rs` → Table
+- Column auto-fit on double click, `width.<column>` of log definitions (#75) – `app/autofit.rs`,
+  `app/table.rs`, `src/logdef.rs` → Table, Log definitions
 - Overview strip – `src/overview.rs`, `app/strip.rs` → Overview strip
 - Δ time column – `app/delta.rs` → Delta column
 - Several selected rows, copying – `app/selection.rs` → Selection
@@ -106,7 +108,7 @@ Feature index (file → section of `docs/architecture.md`):
   `egui::MenuBar::new().ui(..)`, `ui.close()`, `egui::Id::unique(..)` (not `Id::new`).
 
 ## Commands
-- `cargo build --release` → `target\release\rustrace.exe`; `cargo test` (199 tests; what they
+- `cargo build --release` → `target\release\rustrace.exe`; `cargo test` (202 tests; what they
   cover: `docs/architecture.md` → Tests and benchmarks).
 - `cargo fmt` + `cargo clippy --all-targets --locked -- -D warnings` – the code is rustfmt-clean and
   clippy-clean; CI (`.github/workflows/ci.yml`) fails otherwise. Formatting-only commits go into

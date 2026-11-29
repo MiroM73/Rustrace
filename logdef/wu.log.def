@@ -35,3 +35,8 @@ title.thread = TID
 title.component = Component
 title.hresult = HRESULT
 title.message = Message
+
+# Default column widths (the last column of the table takes the rest).
+width.pid = 55
+width.thread = 55
+width.component = 110

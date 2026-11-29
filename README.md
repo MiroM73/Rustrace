@@ -35,6 +35,7 @@ that have a guide (File → Open log set…).
 - adjustable automatic refresh in a background thread – logs of hundreds of MB stay responsive
 - search as you type (text or regex), filter mode, severity toggles, column filters, time range
 - color highlight rules, light / dark theme, overview strip, Δ time column, bookmarks
+- double click fits a column to its content, log definitions set default column widths
 - error code and HTTP / IIS status explanation in the details pane, raw line view
 - [export](docs/export.md) of highlighted rows with context, table export to CSV / Excel / JSON Lines / HTML
 - [command line](docs/command-line.md) options, also for exports without a window

@@ -76,6 +76,8 @@ severity.error = ^(error|fatal|critical)$
 severity.warning = ^warn(ing)?$
 columns = datetime severity component message
 title.severity = Level
+width.severity = 60
+width.component = 80
 ```
 
 | Key | Meaning |
@@ -98,6 +100,7 @@ title.severity = Level
 | `header.date.format` | chrono format(s) of that date separated by `\|`; default `%Y-%m-%d \| %d.%m.%Y \| %m/%d/%Y \| %d/%m/%Y \| %Y/%m/%d` (the first that fits wins – a slash date that fits both orders is read month/day) |
 | `columns` | order of the table columns (role or column names); `*` = all the other columns in the order of the pattern / header (e.g. `columns = datetime sc-status message *`); without `*` the columns not listed are hidden; default: the order in the pattern / header |
 | `title.<column>` | column header, e.g. `title.sc-status = Status`, `title.message = Request` |
+| `width.<column>` | default width of a column, a whole number from 40 to 4000 in points (pixels at 100 % scaling), e.g. `width.sc-status = 55`, `width.message = 600`; named like in `title.` / `columns`. Without it the table's own default is used (date/time 175, message 720 or 420 with more than five columns, others 150). It has no effect on the last column of the table, which takes the rest of the width; in a merged view the first log that sets a width for a column wins. Older versions of RusTrace do not read a definition with this key |
 | `http_status`, `http_substatus`, `win32_status` | optional: the columns holding an HTTP status, an IIS substatus and a Win32 status code (decimal) – explained in the details pane and in the cell tooltip, e.g. `http_status = sc-status`; a named column missing in the log is ignored; only extra columns (not used by a role) are explained |
 | `hresult` | optional: the column holding an HRESULT / error code – hex with or without `0x` (`80073d02`, `0x80070643`) or a negative decimal (`-2147023293`); explained in the details pane (first among the error codes) and in the cell tooltip, `0` = success, e.g. `hresult = hresult` |
 

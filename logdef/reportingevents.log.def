@@ -37,3 +37,11 @@ title.namespace = Namespace
 title.source = Source
 title.revision = Revision
 title.cv = Correlation vector
+
+# Default column widths (the last column of the table takes the rest).
+width.status = 70
+width.event = 180
+width.category = 140
+width.hresult = 85
+width.app = 160
+width.update = 260

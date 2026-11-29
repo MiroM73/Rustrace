@@ -24,3 +24,10 @@ title.severity = Level
 title.provider = Provider
 title.function = Function
 title.pid = PID
+
+# Default column widths (the last column of the table takes the rest).
+width.severity = 60
+width.component = 80
+width.provider = 170
+width.function = 200
+width.pid = 55

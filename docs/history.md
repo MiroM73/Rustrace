@@ -522,6 +522,13 @@ Notes for Claude, linked from `CLAUDE.md`.
    Test `logset::tests::search`; looked at in the running window with *Open windows separately*
    off (search, edit of a translated set, taken name), later also as a separate window (search
    field focus fixed there, edit form at 700 × 400).
+110. #75 Column auto-fit and column widths per log definition. Decided with the owner: widths are
+   set with a `width.<column>` key in the `.def` file (nothing saved from the UI), a fitted column
+   is at most about as wide as the table, and the built-in definitions get widths. Double click on
+   a separator fits the column to the header and the visible rows (egui_extras' own double click
+   never fires – wrong id – so `app/autofit.rs` reads it). Tests: auto-fit in a headless table
+   (grow, shrink, maximum), `column_widths`, `builtin_column_widths_have_columns` (202 in all);
+   looked at in the running window (IIS, DISM, Exchange, wu.log, Zscaler, MSI, CMTrace).
 
 ## Ideas not done yet (offered by the owner)
 - `--set "<name>"` command-line option for log sets (#27): would need the set loading, the file

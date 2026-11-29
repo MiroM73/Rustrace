@@ -40,3 +40,9 @@ title.component = Source
 title.direction = Dir
 title.destination = Destination
 title.message = Description
+
+# Default column widths (the last column of the table takes the rest).
+width.session = 140
+width.component = 60
+width.direction = 50
+width.destination = 220

@@ -21,3 +21,7 @@ severity.warning = ^warn(ing)?$
 
 columns = datetime severity component message
 title.severity = Level
+
+# Default column widths (the last column of the table takes the rest).
+width.severity = 60
+width.component = 80

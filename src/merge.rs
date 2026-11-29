@@ -413,11 +413,14 @@ impl LogSet {
                     ColumnKind::Extra(j) => ColumnKind::Extra(self.extra_map[s][j]),
                     k => k,
                 };
-                if !columns.iter().any(|x| x.kind == kind) {
-                    columns.push(Column {
+                match columns.iter_mut().find(|x| x.kind == kind) {
+                    // The default width of the first log that sets one (#75).
+                    Some(x) => x.width = x.width.or(c.width),
+                    None => columns.push(Column {
                         kind,
                         title: c.title.clone(),
-                    });
+                        width: c.width,
+                    }),
                 }
             }
         }

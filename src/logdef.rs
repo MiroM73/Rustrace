@@ -23,6 +23,7 @@
 //! | `header.date.format` | chrono format(s) of that date, separated by `\|`; default: `%Y-%m-%d`, `%d.%m.%Y`, `%m/%d/%Y`, `%d/%m/%Y`, `%Y/%m/%d` |
 //! | `columns` | order of the columns in the table (role names or column names, `*` = all the other columns in the order of the pattern / header); columns not listed are hidden unless `*` is used; default: order in the pattern / header |
 //! | `title.<column>` | column header (`title.message = Request`) |
+//! | `width.<column>` | default column width in points, 40–4000 (`width.sc-status = 60`); no effect on the last column of the table, which takes the rest of the width (#75) |
 //! | `http_status`, `http_substatus`, `win32_status` | columns with an HTTP status, an IIS substatus and a Win32 status code (decimal) – explained in the details pane, in the cell tooltip and in the error code lookup (#28); optional, a missing column is ignored |
 //! | `hresult` | column with an HRESULT / error code (hex with or without `0x`, or negative decimal) – explained like the error codes of the message (#63) |
 //!
@@ -124,7 +125,12 @@ pub struct Column {
     pub kind: ColumnKind,
     /// Header text; `None` = the translated standard header.
     pub title: Option<String>,
+    /// Default width from the log definition (`width.<column>`, #75); `None` = the table's own.
+    pub width: Option<u16>,
 }
+
+/// Allowed values of `width.<column>`.
+const COLUMN_WIDTHS: std::ops::RangeInclusive<u16> = 40..=4000;
 
 /// The columns of the open log.
 #[derive(Clone, PartialEq, Eq, Debug, Hash)]
@@ -186,6 +192,7 @@ impl Default for Schema {
         let col = |r| Column {
             kind: ColumnKind::Role(r),
             title: None,
+            width: None,
         };
         Self {
             name: String::new(),
@@ -326,6 +333,8 @@ pub struct LogDef {
     columns: Option<Vec<String>>,
     /// Lower-case column name → header.
     titles: HashMap<String, String>,
+    /// Lower-case column name → default width (#75).
+    widths: HashMap<String, u16>,
     default_fields: Vec<String>,
     /// Columns with status codes (#28).
     status: StatusFields,
@@ -388,9 +397,21 @@ impl LogDef {
 
         let mut roles: [Vec<String>; 4] = Default::default();
         let mut titles = HashMap::new();
+        let mut widths = HashMap::new();
         for (k, v) in &map {
             if let Some(name) = k.strip_prefix("title.") {
                 titles.insert(name.to_owned(), v.clone());
+            } else if let Some(name) = k.strip_prefix("width.") {
+                // An empty value = the table's own width, like other empty keys.
+                if v.is_empty() {
+                    continue;
+                }
+                let width = v.parse().ok().filter(|w| COLUMN_WIDTHS.contains(w));
+                let width = width.ok_or_else(|| {
+                    let (min, max) = (COLUMN_WIDTHS.start(), COLUMN_WIDTHS.end());
+                    format!("{k}: \"{v}\" (a whole number from {min} to {max})")
+                })?;
+                widths.insert(name.to_owned(), width);
             } else if let Some(role) = k.strip_prefix("role.") {
                 if role == "severity" {
                     continue;
@@ -522,6 +543,7 @@ impl LogDef {
             header_date_formats: formats(get("header.date.format").unwrap_or(DEFAULT_DATE_FORMATS)),
             columns: get("columns").map(list),
             titles,
+            widths,
             default_fields: get("fields").map(list).unwrap_or_default(),
             status: StatusFields {
                 http: get("http_status").map(str::to_owned),
@@ -596,27 +618,32 @@ impl LogDef {
         } else {
             Vec::new()
         };
-        let mut push = |kind: ColumnKind, t: Option<String>| {
+        // `name` = the column in the `title.` / `width.` keys.
+        let mut push = |kind: ColumnKind, t: Option<String>, name: &str| {
             if !columns.iter().any(|c| c.kind == kind) {
-                columns.push(Column { kind, title: t });
+                let width = self.widths.get(&name.to_lowercase()).copied();
+                columns.push(Column {
+                    kind,
+                    title: t,
+                    width,
+                });
             }
         };
+        // The column of a field: kind, header and its name in the keys.
         let field_column = |i: usize, schema: &Schema| match role_of(i) {
-            Some(r) => (ColumnKind::Role(r), title(r.key())),
+            Some(r) => (ColumnKind::Role(r), title(r.key()), r.key().to_owned()),
             None => {
                 let e = extra.iter().find(|(f, _)| *f == i).map_or(0, |(_, e)| *e);
                 let name = &schema.extra_names[e];
-                (
-                    ColumnKind::Extra(e),
-                    Some(title(name).unwrap_or_else(|| name.clone())),
-                )
+                let header = title(name).unwrap_or_else(|| name.clone());
+                (ColumnKind::Extra(e), Some(header), name.clone())
             }
         };
         match &self.columns {
             Some(list) => {
-                let named = |n: &str| -> Option<(ColumnKind, Option<String>)> {
+                let named = |n: &str| {
                     if let Some(r) = Role::from_key(n) {
-                        Some((ColumnKind::Role(r), title(r.key())))
+                        Some((ColumnKind::Role(r), title(r.key()), r.key().to_owned()))
                     } else {
                         let i = names.iter().position(|f| f.eq_ignore_ascii_case(n))?;
                         Some(field_column(i, schema))
@@ -626,31 +653,32 @@ impl LogDef {
                 let listed: Vec<ColumnKind> = list
                     .iter()
                     .filter_map(|n| named(n))
-                    .map(|(k, _)| k)
+                    .map(|(k, ..)| k)
                     .collect();
                 for n in list {
                     if n == "*" {
                         for (i, _) in names.iter().enumerate().filter(|(_, f)| !f.is_empty()) {
-                            let (k, t) = field_column(i, schema);
+                            let (k, t, name) = field_column(i, schema);
                             if !listed.contains(&k) {
-                                push(k, t);
+                                push(k, t, &name);
                             }
                         }
-                    } else if let Some((k, t)) = named(n) {
-                        push(k, t);
+                    } else if let Some((k, t, name)) = named(n) {
+                        push(k, t, &name);
                     }
                 }
             }
             None => {
                 for (i, n) in names.iter().enumerate() {
                     if !n.is_empty() {
-                        let (k, t) = field_column(i, schema);
-                        push(k, t);
+                        let (k, t, name) = field_column(i, schema);
+                        push(k, t, &name);
                     }
                 }
             }
         }
-        push(ColumnKind::Role(Role::Message), title("message"));
+        let message = Role::Message.key();
+        push(ColumnKind::Role(Role::Message), title(message), message);
         schema.columns = columns;
         Mapping {
             roles,
@@ -1365,6 +1393,47 @@ mod tests {
             ]
         );
         assert_eq!(s.columns[1].title.as_deref(), Some("Level"));
+    }
+
+    #[test]
+    fn column_widths() {
+        let def = |extra: &str| {
+            let pattern =
+                r"pattern = ^(?P<datetime>\S+) (?P<Code>\S+) (?P<user>\S+) (?P<message>.*)$";
+            LogDef::parse("x.def", &[pattern, extra].join("\n"), None)
+        };
+        // By column name (any case) and role, also for the columns `*` adds; an empty value
+        // and a column the log does not have are ignored.
+        let d = def(&[
+            "columns = code message *",
+            "width.CODE = 60",
+            "width.message = 300",
+            "width.datetime = 4000",
+            "width.user =",
+            "width.nothing = 40",
+        ]
+        .join("\n"));
+        let (_, s) = parse_lines(Arc::new(d.unwrap()), &["t 5 bob text"]);
+        let widths: Vec<Option<u16>> = s.columns.iter().map(|c| c.width).collect();
+        assert_eq!(widths, [Some(60), Some(300), Some(4000), None]);
+        for bad in ["39", "4001", "-1", "60.5", "wide"] {
+            let e = def(&format!("width.code = {bad}")).unwrap_err();
+            assert!(e.starts_with("width.code:"), "{e}");
+        }
+    }
+
+    /// Every width of a built-in definition belongs to one of its columns (no typos).
+    #[test]
+    fn builtin_column_widths_have_columns() {
+        for (id, _) in BUILTIN {
+            let def = builtin(id);
+            let mut schema = Schema::default();
+            let _ = DefState::new(def.clone(), &mut schema);
+            // The regex groups, or the default fields of a w3c definition.
+            let used = schema.columns.iter().filter(|c| c.width.is_some()).count();
+            assert!(!def.widths.is_empty(), "{id}");
+            assert_eq!(used, def.widths.len(), "{id}");
+        }
     }
 
     #[test]

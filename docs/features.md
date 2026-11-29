@@ -4,7 +4,7 @@ Everything RusTrace can do, area by area.
 
 [← Back to README](../README.md)
 
-**Contents:** [Log formats](#log-formats) · [Several logs in one view, sorted by time](#several-logs-in-one-view-sorted-by-time) · [Log sets](#log-sets) · [Details pane: message or raw line](#details-pane-message-or-raw-line) · [Automatic refresh](#automatic-refresh) · [Memory](#memory) · [Color highlighting](#color-highlighting) · [Themes](#themes) · [Zoom](#zoom) · [Error codes](#error-codes) · [Search](#search) · [Position in the log](#position-in-the-log) · [Overview strip](#overview-strip) · [Δ time column](#δ-time-column) · [Selecting several rows](#selecting-several-rows) · [Bookmarks](#bookmarks) · [Start-up window and About](#start-up-window-and-about) · [Updates](#updates) · [Default app for .log / .lo_ files](#default-app-for-log--lo_-files) · [Settings](#settings) · export of rows and of the table: [Export](export.md)
+**Contents:** [Log formats](#log-formats) · [Column widths](#column-widths) · [Several logs in one view, sorted by time](#several-logs-in-one-view-sorted-by-time) · [Log sets](#log-sets) · [Details pane: message or raw line](#details-pane-message-or-raw-line) · [Automatic refresh](#automatic-refresh) · [Memory](#memory) · [Color highlighting](#color-highlighting) · [Themes](#themes) · [Zoom](#zoom) · [Error codes](#error-codes) · [Search](#search) · [Position in the log](#position-in-the-log) · [Overview strip](#overview-strip) · [Δ time column](#δ-time-column) · [Selecting several rows](#selecting-several-rows) · [Bookmarks](#bookmarks) · [Start-up window and About](#start-up-window-and-about) · [Updates](#updates) · [Default app for .log / .lo_ files](#default-app-for-log--lo_-files) · [Settings](#settings) · export of rows and of the table: [Export](export.md)
 
 ## Log formats
 
@@ -20,6 +20,20 @@ Everything RusTrace can do, area by area.
   logs**, Windows Update **ReportingEvents.log** and the log of **Get-WindowsUpdateLog**,
   **Zscaler Client Connector tunnel logs**; your own in `logdef\*.def` (see [Log definitions](log-definitions.md))
 - encodings UTF-8, UTF-16 LE/BE (by BOM), ANSI (Windows-1250)
+
+## Column widths
+
+- drag the line between two column headers to change the width of the column left of it
+- **double click** that line to **fit the column** to its header and the widest value in the
+  rows **visible in the table**, like in a spreadsheet; it gets wider or narrower, at most about
+  as wide as the table (drag it for more). Only the visible rows are measured, so it takes no
+  time on large logs either; scroll to other rows and double click again to fit those
+- the last column has no such line – it always takes the rest of the width
+- log definitions set their own default widths (`width.<column>`, see
+  [Log definitions](log-definitions.md))
+- widths you change are kept while the program runs, separately for every log type; after a
+  restart the defaults apply again. Showing or hiding a column (Δ time, File) also starts from
+  the defaults
 
 ## Several logs in one view, sorted by time
 

@@ -40,3 +40,7 @@ severity.warning = Return value 2\b|^Warning \d+\.|-- Warning \d+\.
 columns = datetime context thread message
 title.context = MSI
 title.thread = Process:thread
+
+# Default column widths (the last column of the table takes the rest).
+width.context = 50
+width.thread = 100

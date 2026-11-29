@@ -35,6 +35,7 @@ use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
 // The `impl App` blocks are split by area; every submodule starts with `use crate::app::*;`.
+mod autofit;
 mod bookmarks;
 mod cli;
 mod delta;
@@ -57,6 +58,7 @@ mod title;
 mod toolbar;
 mod widgets;
 
+use autofit::cell_label;
 use cli::*;
 use details::RowCodes;
 use filter::TypedSearch;

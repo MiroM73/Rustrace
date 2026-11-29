@@ -106,7 +106,11 @@ impl App {
                         Col::Extra(i) => {
                             self.schema.extra_names.get(i).cloned().unwrap_or_default()
                         }
-                        _ => Self::column_title(&LogColumn { kind, title: None }),
+                        _ => Self::column_title(&LogColumn {
+                            kind,
+                            title: None,
+                            width: None,
+                        }),
                     },
                 }
             }

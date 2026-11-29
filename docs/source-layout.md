@@ -45,6 +45,7 @@ What every source file and folder of the repository contains.
   - `menu.rs`, `toolbar.rs`, `statusbar.rs` (+ tests) – menu bar, toolbar and time range row, status bar
   - `title.rs` (+ tests) – the window title (program, version, path or names of the logs) and the log the selected rows belong to (status bar)
   - `table.rs` – the log table, row colors, highlighted text, context menu
+  - `autofit.rs` (+ test) – fitting a column to its content by a double click on its separator
   - `details.rs` – details pane (message / raw line), error code and status code explanation
   - `strip.rs` – the overview strip next to the scroll bar
   - `delta.rs` – the Δ time column (modes, reference row, long gaps)

@@ -28,3 +28,9 @@ title.severity = Level
 title.process = Process ID
 title.thread = Thread ID
 title.message = Message
+
+# Default column widths (the last column of the table takes the rest).
+width.utc_offset = 80
+width.severity = 55
+width.process = 75
+width.thread = 70

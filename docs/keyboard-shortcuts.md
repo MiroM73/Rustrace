@@ -21,6 +21,7 @@ All keyboard and mouse shortcuts of the main window.
 | ↑ ↓ PgUp PgDn Home End | Move in the table (End / the last row resumes a paused "Follow end") |
 | Esc | Clear the selection (resumes a paused "Follow end") |
 | Shift + mouse wheel | Scroll the table horizontally (when the columns do not fit; also the scroll bar below the table) |
+| Double click on the line right of a column header | Fit the column to its visible values |
 | Shift + ↑ ↓ PgUp PgDn Home End, Shift + click | Extend the selection |
 | Ctrl + click / Ctrl+A | Add / remove a row / select all rows shown |
 | Ctrl+C | Copy the messages of the selected rows |

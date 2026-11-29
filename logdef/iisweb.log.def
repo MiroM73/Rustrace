@@ -49,3 +49,13 @@ title.s-port = Port
 title.cs-username = User
 title.cs(user-agent) = User agent
 title.cs(referer) = Referer
+
+# Default column widths (the last column of the table takes the rest).
+width.sc-status = 55
+width.sc-substatus = 80
+width.sc-win32-status = 90
+width.time-taken = 70
+width.c-ip = 110
+width.cs-username = 120
+width.s-ip = 110
+width.s-port = 55

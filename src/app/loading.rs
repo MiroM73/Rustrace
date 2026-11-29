@@ -97,6 +97,7 @@ impl App {
                 LogColumn {
                     kind: ColumnKind::Delta,
                     title: None,
+                    width: None,
                 },
             );
         }
@@ -106,6 +107,7 @@ impl App {
                 LogColumn {
                     kind: ColumnKind::File,
                     title: Some(t!("column.file")),
+                    width: None,
                 },
             );
         }
@@ -333,7 +335,14 @@ impl App {
                 let read_errors = src.errors().join("\n");
                 if self.schema != *src.schema() {
                     // Other columns (another log type): the column filters no longer apply.
-                    if self.schema.columns != src.schema().columns {
+                    // Changed default widths (#75) alone keep them.
+                    let (old, new) = (&self.schema.columns, &src.schema().columns);
+                    let same = old.len() == new.len()
+                        && old
+                            .iter()
+                            .zip(new)
+                            .all(|(a, b)| a.kind == b.kind && a.title == b.title);
+                    if !same {
                         self.col_filter_text.clear();
                         self.col_filters.clear();
                     }

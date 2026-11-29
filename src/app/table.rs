@@ -34,13 +34,14 @@ impl App {
         (None, None)
     }
 
-    /// Text of the message cell. Normally the beginning of the first line; when the row matches
-    /// the search but the first match in the message would not be visible there (a later line,
-    /// past the length cut or past the right edge of the column), an excerpt starting shortly
-    /// before the match is shown instead, so the highlighted match is in view.
+    /// Text of a message cell of the given width. Normally the beginning of the first line; when
+    /// the row matches the search but the first match in the message would not be visible there
+    /// (a later line, past the length cut or past the right edge of the column), an excerpt
+    /// starting shortly before the match is shown instead, so the highlighted match is in view.
     pub(in crate::app) fn message_cell_text(
         &self,
         ui: &egui::Ui,
+        width: f32,
         message: &str,
         hit: bool,
         font: &FontId,
@@ -54,7 +55,6 @@ impl App {
             // No search, or the row matches only in another column.
             return text;
         };
-        let width = ui.available_width();
         let fits = |s: &str| {
             ui.painter()
                 .layout_no_wrap(s.to_owned(), font.clone(), Color32::WHITE)
@@ -180,31 +180,51 @@ impl App {
         child.set_clip_rect(view.intersect(parent.clip_rect()));
         let ui = &mut child;
 
-        // The columns come from the log format; every layout keeps its own column widths.
+        // The columns come from the log format; every layout keeps its own column widths, and
+        // changed default widths (an edited log definition) start it afresh.
         let columns = self.table_columns();
+        let widths: Vec<Option<u16>> = columns.iter().map(|c| c.width).collect();
+        let salt = ("log_table", self.schema.name.clone(), widths);
+        // Double click on a column separator (#75): that column is fitted to its header and
+        // visible values, at most to the visible width of the table.
+        let fit = autofit::requested(ui, &salt, columns.len() + 1);
+        let fit_max = autofit::max_width(view.width());
+        let column = |i: usize, initial: f32, min: f32| {
+            let c = Column::initial(initial).at_least(min).clip(true);
+            if fit == Some(i) {
+                c.at_most(fit_max.max(min)).auto_size_this_frame(true)
+            } else {
+                c
+            }
+        };
         let mut tb = TableBuilder::new(ui)
-            .id_salt(("log_table", &self.schema.name, columns.len()))
+            .id_salt(&salt)
             .striped(true)
             .resizable(true)
             .sense(Sense::click())
             .auto_shrink([false, false])
             .stick_to_bottom(self.following())
             .cell_layout(Layout::left_to_right(Align::Center))
-            .column(Column::initial(60.0).at_least(40.0).clip(true));
+            .column(column(0, 60.0, 40.0));
         // With many columns (e.g. IIS) a narrower message leaves room for the others.
         let msg_width = if columns.len() > 5 { 420.0 } else { 720.0 };
         for (i, c) in columns.iter().enumerate() {
             let col = if i + 1 == columns.len() {
-                Column::remainder().at_least(LAST_COLUMN_MIN)
+                Column::remainder().at_least(LAST_COLUMN_MIN).clip(true)
             } else {
-                match c.kind {
-                    ColumnKind::Role(Role::Message) => Column::initial(msg_width).at_least(120.0),
-                    ColumnKind::Role(Role::DateTime) => Column::initial(175.0).at_least(40.0),
-                    ColumnKind::Delta => Column::initial(100.0).at_least(40.0),
-                    _ => Column::initial(150.0).at_least(40.0),
+                let (initial, min) = match c.kind {
+                    ColumnKind::Role(Role::Message) => (msg_width, 120.0),
+                    ColumnKind::Role(Role::DateTime) => (175.0, 40.0),
+                    ColumnKind::Delta => (100.0, 40.0),
+                    _ => (150.0, 40.0),
+                };
+                // A width of the log definition may be narrower than the usual minimum.
+                match c.width.map(f32::from) {
+                    Some(w) => column(i + 1, w, w.min(min)),
+                    None => column(i + 1, initial, min),
                 }
             };
-            tb = tb.column(col.clip(true));
+            tb = tb.column(col);
         }
         if let Some(r) = self.scroll_to.take() {
             tb = tb.scroll_to_row(r, Some(Align::Center));
@@ -261,9 +281,7 @@ impl App {
                             ui.weak(t!("delta.more_in_view"));
                         });
                         ui.vertical(|ui| {
-                            ui.add(
-                                egui::Label::new(RichText::new(title).strong()).selectable(false),
-                            );
+                            cell_label(ui, egui::Label::new(RichText::new(title).strong()));
                             if !show_filters {
                                 return;
                             }
@@ -284,7 +302,12 @@ impl App {
                                 let mut edit = egui::TextEdit::singleline(text)
                                     .id_salt(("column_filter", i))
                                     .hint_text(t!("filter.hint"))
-                                    .desired_width(f32::INFINITY);
+                                    // Fitting the column: the field takes what is left.
+                                    .desired_width(if ui.is_sizing_pass() {
+                                        0.0
+                                    } else {
+                                        f32::INFINITY
+                                    });
                                 if active {
                                     edit = edit.background_color(
                                         c32(self.cfg.palette(self.dark).search.1)
@@ -332,11 +355,8 @@ impl App {
                     };
                     let simple = |ui: &mut egui::Ui, s: &str| {
                         paint_bg(ui);
-                        ui.add(
-                            egui::Label::new(RichText::new(s).font(font.clone()).color(fg_col))
-                                .truncate()
-                                .selectable(false),
-                        );
+                        let text = RichText::new(s).font(font.clone()).color(fg_col);
+                        cell_label(ui, egui::Label::new(text));
                     };
                     // A text cell of a row matching the search: the search matches highlighted
                     // like in the message (#44); only for the drawn rows.
@@ -351,7 +371,7 @@ impl App {
                         }
                         paint_bg(ui);
                         let job = build_job(s, &spans, fg_col, &font);
-                        ui.add(egui::Label::new(job).truncate().selectable(false));
+                        cell_label(ui, egui::Label::new(job));
                     };
 
                     // Line number; a bookmarked row has the cell in the bookmark colors (#22).
@@ -360,15 +380,10 @@ impl App {
                             let (bfg, bbg) = self.cfg.palette(self.dark).bookmark;
                             ui.painter()
                                 .rect_filled(ui.max_rect().expand2(gap), 0.0, c32(bbg));
-                            ui.add(
-                                egui::Label::new(
-                                    RichText::new(format!("🔖{}", e.line_no))
-                                        .font(font.clone())
-                                        .color(c32(bfg)),
-                                )
-                                .truncate()
-                                .selectable(false),
-                            );
+                            let text = RichText::new(format!("🔖{}", e.line_no))
+                                .font(font.clone())
+                                .color(c32(bfg));
+                            cell_label(ui, egui::Label::new(text));
                         }
                         None => simple(ui, &e.line_no.to_string()),
                     });
@@ -385,10 +400,17 @@ impl App {
                             ColumnKind::Role(Role::Message) => {
                                 row.col(|ui| {
                                     paint_bg(ui);
-                                    let text = self.message_cell_text(ui, e.message, hit, &font);
+                                    // Fitting the column: the text of the widest cell.
+                                    let width = if ui.is_sizing_pass() {
+                                        fit_max
+                                    } else {
+                                        ui.available_width()
+                                    };
+                                    let text =
+                                        self.message_cell_text(ui, width, e.message, hit, &font);
                                     let spans = self.text_spans(&text, hit);
                                     let job = build_job(&text, &spans, fg_col, &font);
-                                    ui.add(egui::Label::new(job).truncate().selectable(false));
+                                    cell_label(ui, egui::Label::new(job));
                                 });
                             }
                             ColumnKind::Role(Role::Component) => {
@@ -415,7 +437,7 @@ impl App {
                                     }
                                     let job =
                                         build_job(&format!("{MARK}{label}"), &spans, fg_col, &font);
-                                    ui.add(egui::Label::new(job).truncate().selectable(false));
+                                    cell_label(ui, egui::Label::new(job));
                                 });
                             }
                             ColumnKind::Delta => {
@@ -433,13 +455,8 @@ impl App {
                                         paint_bg(ui);
                                         fg_col
                                     };
-                                    ui.add(
-                                        egui::Label::new(
-                                            RichText::new(text).font(font.clone()).color(color),
-                                        )
-                                        .truncate()
-                                        .selectable(false),
-                                    );
+                                    let text = RichText::new(text).font(font.clone()).color(color);
+                                    cell_label(ui, egui::Label::new(text));
                                 });
                             }
                             kind => {
@@ -603,6 +620,12 @@ impl App {
                     });
                 });
             });
+
+        if fit.is_some() {
+            // The new width applies from the next pass; the one that measured is not shown.
+            parent.ctx().request_discard("table column auto-fit");
+            parent.ctx().request_repaint();
+        }
 
         // "Follow end" paused at a selected row (#37): scrolling the table to the very bottom
         // (mouse wheel, dragging the scroll bar) resumes it.
