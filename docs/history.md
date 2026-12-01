@@ -567,6 +567,8 @@ Notes for Claude, linked from `CLAUDE.md`.
    this session) – verified by the unit tests only.
 116. #79 step 3: *Don't ask for this file* / *for <mask>* on the info bar, saved in
    `Config::unknown_ignore` (`unknown::ignored`, unit-tested). Not clicked through in the GUI.
+117. Release v1.7.0 (#79). Version bump by `release.ps1 1.7.0`; release notes set with
+   `gh release edit v1.7.0 --notes-file`.
 
 ## Ideas not done yet (offered by the owner)
 - `--set "<name>"` command-line option for log sets (#27): would need the set loading, the file
