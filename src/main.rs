@@ -10,6 +10,7 @@ mod cli;
 mod colfilter;
 mod config;
 mod console;
+mod defgen;
 mod errcodes;
 mod excerpt;
 mod export;

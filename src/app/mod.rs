@@ -449,6 +449,9 @@ pub struct App {
     /// File → Save as log set window (#76), `None` = closed.
     save_set: Option<dialogs::savelogset::SaveSetDialog>,
     save_set_win: ToolWindow,
+    /// Create log definition (#79).
+    defgen: Option<dialogs::defgen::DefGenDialog>,
+    defgen_win: ToolWindow,
 }
 
 /// Limits of Ctrl + mouse wheel zoom.
@@ -644,6 +647,8 @@ impl App {
             log_sets_win: ToolWindow::new("logsets_window"),
             save_set: None,
             save_set_win: ToolWindow::new("save_logset_window"),
+            defgen: None,
+            defgen_win: ToolWindow::new("defgen_window"),
         };
         app.load_defs();
         app.check_def_updates();
@@ -801,6 +806,7 @@ impl eframe::App for App {
         self.bookmarks_window(&ctx);
         self.log_sets_window(&ctx);
         self.save_log_set_window(&ctx);
+        self.defgen_window(&ctx);
         self.export_window(&ctx);
         self.table_export_window(&ctx);
         self.def_updates_window(&ctx);

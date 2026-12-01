@@ -5,7 +5,7 @@ const MIN_LINES: usize = 3;
 /// Share of the lines that has to start with a date / time (percent).
 const DATE_SHARE: usize = 70;
 /// Separators of delimited logs.
-const SEPARATORS: [char; 4] = ['\t', '|', ';', ','];
+pub const SEPARATORS: [char; 4] = ['\t', '|', ';', ','];
 
 /// `true` when the first lines look like a structured log: most of them start with a date / time,
 /// they share a separator with a stable field count, or the file has a W3C `#Fields:` header.
@@ -25,11 +25,22 @@ pub fn looks_structured(lines: &[&str]) -> bool {
 
 /// The lines have the same field count (at least 3 fields) in most of the lines.
 fn consistent_fields(lines: &[&str], sep: char) -> bool {
+    let owned: Vec<String> = lines.iter().map(|l| l.to_string()).collect();
+    field_count(&owned, sep).is_some()
+}
+
+/// The most common field count when it is at least 3 and at least 70 % of the lines have it.
+pub fn field_count(lines: &[String], sep: char) -> Option<usize> {
     let counts: Vec<usize> = lines.iter().map(|l| l.matches(sep).count() + 1).collect();
-    let Some(&first) = counts.first() else {
-        return false;
-    };
-    first >= 3 && counts.iter().filter(|&&c| c == first).count() * 100 >= lines.len() * DATE_SHARE
+    let first = *counts.first()?;
+    // The header or the first line may differ – take the most common count.
+    let n = counts
+        .iter()
+        .copied()
+        .max_by_key(|c| counts.iter().filter(|x| *x == c).count())
+        .unwrap_or(first);
+    let same = counts.iter().filter(|&&c| c == n).count();
+    (n >= 3 && same * 100 >= lines.len() * DATE_SHARE).then_some(n)
 }
 
 /// The line starts (after optional `[`, `(` and blanks) with a date or a time:

@@ -38,12 +38,31 @@ cancelled download = warning; the HRESULT, e.g. `80073d02`, is explained like an
   lines look like a structured log (at least 70 % of the lines start with a date / time, or they
   share a separator `Tab` `|` `;` `,` with a stable field count of three or more, or the file has a
   W3C `#Fields:` header), an info bar above the table offers *Create definition…* and *Not now*.
-  *Create definition…* writes `<file name>.log.def` (the date / number part removed:
-  `MyApp_20261129.log` → `myapp.log.def`, `files = myapp_*.log`) into the user's definitions folder
-  with the first lines of the log as comments and a catch-all `pattern`, and opens it in the
-  editor; an existing file is never overwritten. Edit the pattern, then *Reload log definitions*.
-  Plain text files, merged views and log sets get no offer. (The generator with a live preview and
-  the stored *Don't ask* choice are still to come.)
+  Plain text files, merged views and log sets get no offer.
+- **Create log definition** (#79; the bar above or View → Log format → *Create log definition from
+  this file…*): a window with a **proposal** made from the first lines of the log, an editor and a
+  **live preview** – the sample parsed with the text as it is now (columns, severity colors, lines
+  that do not match in orange). *Save and use* writes `<name>.log.def` into the user's definitions
+  folder (an existing file is replaced only after the warning is shown), reloads the definitions and
+  reads the log with the new one. The proposal:
+  - `#Fields:` header → `format = w3c` (`separator = tab` / `,` when the data lines use it),
+  - lines with a stable separator (`Tab` `|` `;` `,`) → one column each; a header row becomes
+    `skip` / `detect` and the column names; the columns are recognized as date / time, severity
+    (small set of values like Info / Warn / Error, I / W / E) and message, the rest are named
+    columns,
+  - lines that start with a date / time (ISO with `T` or a space, `,123` milliseconds, `yyyy/MM/dd`,
+    `dd.MM.yyyy`, `MM/dd/yyyy` or `dd/MM/yyyy` (the one that parses), 12-hour `AM` / `PM`, in `[]` or
+    `()`) → `pattern` with `datetime` + `datetime.format`, an optional UTC offset (`+0100`,
+    `(+0100)`, `Z`), then up to four fields: `[bracketed]` ones (`[pid:tid]` → `process` +
+    `thread`, `[1234]` → `thread`, a severity, else `component`) and a severity word; the rest is
+    the `message`. The separators between the fields (`,` `;` `|` ` - `) are taken from the lines,
+  - `severity.error` / `severity.warning` from the values found, `detect` from the date and the
+    fixed tokens up to the severity, `files` from the file name (`MyApp_20261129.log` →
+    `myapp_*.log`), `name` from the file name, `unmatched = append` when lines that do not match
+    follow matching ones (stack traces),
+  - not found from the lines alone: dates in a header line (`header.date`, e.g. MSI logs), dates
+    without a year, several columns in one field. Edit the text in the window for these.
+  (The stored *Don't ask* choice is still to come.)
 
 **Files** are loaded – without recompiling – and come in two groups:
 

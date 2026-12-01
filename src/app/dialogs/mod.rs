@@ -4,6 +4,7 @@
 mod assoc;
 mod bookmarks;
 mod colors;
+pub(in crate::app) mod defgen;
 mod export;
 mod help;
 pub(in crate::app) mod logsets;

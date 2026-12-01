@@ -739,7 +739,7 @@ impl RawReader {
 }
 
 /// The first `count` non-empty lines of a file (BOM, UTF-8 / UTF-16, ANSI fallback), each cut to
-/// 200 characters – the examples in a new log definition (#79). Empty when it cannot be read.
+/// 300 characters – the examples in a new log definition (#79). Empty when it cannot be read.
 pub fn sample_lines(path: &Path, count: usize) -> Vec<String> {
     let mut buf = Vec::new();
     let Ok(f) = File::open(path) else {
@@ -760,7 +760,7 @@ pub fn sample_lines(path: &Path, count: usize) -> Vec<String> {
     text.lines()
         .filter(|l| !l.trim().is_empty())
         .take(count)
-        .map(|l| l.trim_end().chars().take(200).collect())
+        .map(|l| l.trim_end().chars().take(300).collect())
         .collect()
 }
 

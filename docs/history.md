@@ -558,6 +558,13 @@ Notes for Claude, linked from `CLAUDE.md`.
    prefilled template `.log.def` and opens it. Steps 2 (generator with live preview) and 3
    (*Don't ask* in the config) are not done. "Follow mode" of the issue is not treated specially:
    *Follow end* is on by default, so excluding it would hide the bar almost always.
+115. #79 step 2 (the issue stays open): *Create definition…* opens the generator `defgen.rs` +
+   `dialogs/defgen.rs` – proposal from the first lines (W3C, delimited, regex with date / UTC
+   offset / bracket fields / severity), editor with live preview, *Save and use* (writes, reloads
+   the definitions, reads the log with the new one); also View → Log format → *Create log
+   definition from this file…*. The template file of step 1 is gone. Only *Don't ask* (step 3) is
+   left. Not clicked through in the running GUI (starting the app from the shell was refused in
+   this session) – verified by the unit tests only.
 
 ## Ideas not done yet (offered by the owner)
 - `--set "<name>"` command-line option for log sets (#27): would need the set loading, the file

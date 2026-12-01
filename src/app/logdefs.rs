@@ -368,6 +368,16 @@ impl App {
             ui.close();
         }
         ui.separator();
+        if ui
+            .add_enabled(
+                self.cur_path.is_some() && !self.is_merged(),
+                egui::Button::new(format!("📐 {}", t!("defgen.menu"))),
+            )
+            .clicked()
+        {
+            self.open_defgen();
+            ui.close();
+        }
         if ui.button(format!("🔄 {}", t!("format.reload"))).clicked() {
             self.load_defs();
             if self.def_errors.is_empty() {
