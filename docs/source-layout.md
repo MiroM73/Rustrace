@@ -33,6 +33,7 @@ What every source file and folder of the repository contains.
 - `src/config.rs` – settings and rules (serde/JSON)
 - `src/overview.rs` – marks of the overview strip in buckets, updated from the first changed
   row on (+ tests)
+- `src/unknown.rs` – is an unrecognized file a structured log? (offer of a log definition, #79, + tests)
 - `src/timefmt.rs` – durations for display: selection span, Δ column (+ tests)
 - `src/app/` – user interface (`App`), one `impl App` block per area:
   - `mod.rs` – the `App` state, start-up, theme / zoom / language, the frame loop (`eframe::App`)

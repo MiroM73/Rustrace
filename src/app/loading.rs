@@ -206,6 +206,8 @@ impl App {
         self.mixed_formats = false;
         self.format_choice = FormatChoice::Auto;
         self.active_def = None;
+        self.unknown_format = false;
+        self.unknown_dismissed = false;
         self.schema = Schema::default();
         // The bookmarks stay with the files that are opened again (e.g. a log added to the view).
         if self.bookmark_files.is_none() {
@@ -349,6 +351,7 @@ impl App {
                     self.schema = src.schema().clone();
                 }
                 self.active_def = src.active_def();
+                self.unknown_format = src.unknown_format();
                 let reset = matches!(res, Ok(ReadResult::Reset { .. }));
                 let old_files = reset.then(|| {
                     self.bookmark_files

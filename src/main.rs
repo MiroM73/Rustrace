@@ -33,6 +33,7 @@ mod splash;
 mod store;
 mod tabexport;
 mod timefmt;
+mod unknown;
 mod update;
 #[cfg(any(windows, test))]
 mod winfit;

@@ -255,6 +255,9 @@ pub struct LogSource {
     files: Vec<SourceFile>,
     /// The format for the current read has been chosen.
     format_decided: bool,
+    /// No definition and no built-in format recognized the file, but its first lines look like a
+    /// structured log (#79) – the UI offers to create a log definition.
+    unknown_format: bool,
     /// Progress counters (total, done) when this read started.
     progress_base: (u64, u64),
 }
@@ -276,6 +279,7 @@ impl LogSource {
             merge_rotated: false,
             files: Vec::new(),
             format_decided: false,
+            unknown_format: false,
             progress_base: (0, 0),
         }
     }
@@ -285,6 +289,12 @@ impl LogSource {
         self.state = ParserState::new();
         self.files.clear();
         self.format_decided = false;
+        self.unknown_format = false;
+    }
+
+    /// The file is of an unknown, but structured format (see `unknown::looks_structured`).
+    pub fn unknown_format(&self) -> bool {
+        self.unknown_format
     }
 
     /// Reading state for the next file (the format and the columns stay).
@@ -344,8 +354,12 @@ impl LogSource {
                     let cmtrace = lines
                         .iter()
                         .any(|l| l.trim_start().starts_with(CM_START) || l.contains("$$<"));
-                    if !cmtrace && let Some(d) = logdef::by_content(&self.defs, &lines) {
-                        self.use_def(d);
+                    if !cmtrace {
+                        if let Some(d) = logdef::by_content(&self.defs, &lines) {
+                            self.use_def(d);
+                        } else {
+                            self.unknown_format = crate::unknown::looks_structured(&lines);
+                        }
                     }
                 } else {
                     return;
@@ -722,6 +736,32 @@ impl RawReader {
         text.truncate(l);
         Ok(text)
     }
+}
+
+/// The first `count` non-empty lines of a file (BOM, UTF-8 / UTF-16, ANSI fallback), each cut to
+/// 200 characters – the examples in a new log definition (#79). Empty when it cannot be read.
+pub fn sample_lines(path: &Path, count: usize) -> Vec<String> {
+    let mut buf = Vec::new();
+    let Ok(f) = File::open(path) else {
+        return Vec::new();
+    };
+    if f.take(64 * 1024).read_to_end(&mut buf).is_err() {
+        return Vec::new();
+    }
+    let text = match buf.as_slice() {
+        [0xFF, 0xFE, rest @ ..] => decode(rest, Encoding::Utf16Le),
+        [0xFE, 0xFF, rest @ ..] => decode(rest, Encoding::Utf16Be),
+        [0xEF, 0xBB, 0xBF, rest @ ..] => decode(rest, Encoding::Utf8),
+        b => match std::str::from_utf8(b) {
+            Ok(t) => t.to_string(),
+            Err(_) => decode(b, Encoding::Ansi),
+        },
+    };
+    text.lines()
+        .filter(|l| !l.trim().is_empty())
+        .take(count)
+        .map(|l| l.trim_end().chars().take(200).collect())
+        .collect()
 }
 
 fn decode(bytes: &[u8], enc: Encoding) -> String {
@@ -1918,6 +1958,36 @@ mod tests {
             s.poll(&prog).err().unwrap().kind(),
             std::io::ErrorKind::Interrupted
         );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn unknown_structured_log_is_flagged() {
+        let dir = test_dir("unknown_format");
+        let prog = Progress::default();
+        let check = |name: &str, text: &str| {
+            let p = dir.join(name);
+            std::fs::write(&p, text).unwrap();
+            let mut src = LogSource::new(&p, false);
+            src.poll(&prog).unwrap();
+            src.unknown_format()
+        };
+        let log = "2026-11-29 08:56:25 INFO a
+2026-11-29 08:56:26 ERROR b
+2026-11-29 08:56:27 INFO c
+";
+        assert!(check("app.log", log));
+        assert!(!check(
+            "notes.txt",
+            "Hello
+this is a text
+without structure
+"
+        ));
+        // CMTrace content is known.
+        let cm = "<![LOG[hi]LOG]!><time=\"08:56:25.000+000\" date=\"11-29-2026\" component=\"c\" context=\"\" type=\"1\" thread=\"1\" file=\"\">
+";
+        assert!(!check("cm.log", &cm.repeat(3)));
         std::fs::remove_dir_all(&dir).ok();
     }
 }

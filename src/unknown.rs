@@ -1,0 +1,149 @@
+//! Is an unrecognized file a structured log (worth offering a log definition) or plain text?
+
+/// Lines considered (the same first non-empty lines the format decision uses).
+const MIN_LINES: usize = 3;
+/// Share of the lines that has to start with a date / time (percent).
+const DATE_SHARE: usize = 70;
+/// Separators of delimited logs.
+const SEPARATORS: [char; 4] = ['\t', '|', ';', ','];
+
+/// `true` when the first lines look like a structured log: most of them start with a date / time,
+/// they share a separator with a stable field count, or the file has a W3C `#Fields:` header.
+pub fn looks_structured(lines: &[&str]) -> bool {
+    if lines.iter().any(|l| l.starts_with("#Fields:")) {
+        return true;
+    }
+    if lines.len() < MIN_LINES {
+        return false;
+    }
+    let dated = lines.iter().filter(|l| starts_with_date(l)).count();
+    if dated * 100 >= lines.len() * DATE_SHARE {
+        return true;
+    }
+    SEPARATORS.iter().any(|&sep| consistent_fields(lines, sep))
+}
+
+/// The lines have the same field count (at least 3 fields) in most of the lines.
+fn consistent_fields(lines: &[&str], sep: char) -> bool {
+    let counts: Vec<usize> = lines.iter().map(|l| l.matches(sep).count() + 1).collect();
+    let Some(&first) = counts.first() else {
+        return false;
+    };
+    first >= 3 && counts.iter().filter(|&&c| c == first).count() * 100 >= lines.len() * DATE_SHARE
+}
+
+/// The line starts (after optional `[`, `(` and blanks) with a date or a time:
+/// `2026-11-29`, `29.11.2026`, `11/29/2026`, `20261129`, `Nov 29`, `08:56:25`.
+fn starts_with_date(line: &str) -> bool {
+    let s = line.trim_start().trim_start_matches(['[', '(']);
+    let b = s.as_bytes();
+    let digits = b.iter().take_while(|c| c.is_ascii_digit()).count();
+    let sep = b.get(digits).copied();
+    match (digits, sep) {
+        // 2026-11-29, 2026/11/29, 2026.11.29
+        (4, Some(b'-' | b'/' | b'.')) => b.get(5).is_some_and(u8::is_ascii_digit),
+        // 29.11.2026, 11/29/2026, 29-11-2026
+        (1 | 2, Some(b'.' | b'/' | b'-')) => b.get(digits + 1).is_some_and(u8::is_ascii_digit),
+        // 08:56:25
+        (2, Some(b':')) => b.get(3).is_some_and(u8::is_ascii_digit),
+        // 20261129 or 20261129T085625
+        (8 | 14, _) => true,
+        _ => starts_with_month_name(s),
+    }
+}
+
+/// `Nov 29 08:56:25` (syslog style).
+fn starts_with_month_name(s: &str) -> bool {
+    const MONTHS: [&str; 12] = [
+        "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
+    ];
+    let mut it = s.split_whitespace();
+    let (Some(m), Some(d)) = (it.next(), it.next()) else {
+        return false;
+    };
+    m.len() >= 3
+        && m.is_char_boundary(3)
+        && MONTHS.contains(&m[..3].to_ascii_lowercase().as_str())
+        && d.bytes().all(|c| c.is_ascii_digit())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plain_text_is_not_a_log() {
+        let readme = [
+            "RusTrace",
+            "A log viewer.",
+            "It reads big files, and it is fast.",
+            "Build it with cargo build --release.",
+            "License: Unlicense",
+        ];
+        assert!(!looks_structured(&readme));
+        assert!(!looks_structured(&[]));
+        assert!(!looks_structured(&["2026-11-29 only one line", "x"]));
+    }
+
+    #[test]
+    fn dated_lines_are_a_log() {
+        let iso = [
+            "2026-11-29 08:56:25.771 INFO Started",
+            "2026-11-29 08:56:26.002 ERROR Failed",
+            "continuation of the message",
+            "2026-11-29 08:56:27.100 INFO Done",
+        ];
+        assert!(looks_structured(&iso));
+        let dotted = [
+            "29.11.2026 08:56 a",
+            "29.11.2026 08:57 b",
+            "29.11.2026 08:58 c",
+        ];
+        assert!(looks_structured(&dotted));
+        let us = [
+            "[11/29/2026 08:56:25] a",
+            "[11/29/2026 08:56:26] b",
+            "[11/29/2026] c",
+        ];
+        assert!(looks_structured(&us));
+        let syslog = [
+            "Nov 29 08:56:25 host a",
+            "Nov 29 08:56:26 host b",
+            "Nov 29 08:56:27 c",
+        ];
+        assert!(looks_structured(&syslog));
+    }
+
+    #[test]
+    fn mostly_undated_text_is_not_a_log() {
+        let lines = [
+            "2026-11-29 a note",
+            "just text",
+            "more text",
+            "still text",
+            "again text",
+        ];
+        assert!(!looks_structured(&lines));
+    }
+
+    #[test]
+    fn delimited_lines_with_stable_field_count_are_a_log() {
+        let tab = ["a\tb\tc", "d\te\tf", "g\th\ti"];
+        assert!(looks_structured(&tab));
+        let pipe = ["a|b|c|d", "e|f|g|h", "i|j|k|l", "m|n"];
+        assert!(looks_structured(&pipe));
+        // Two fields only, or a varying count, is ordinary prose with commas.
+        assert!(!looks_structured(&["a, b", "c, d", "e, f"]));
+        assert!(!looks_structured(&[
+            "a, b, c",
+            "d",
+            "e, f, g, h, i",
+            "j, k"
+        ]));
+    }
+
+    #[test]
+    fn w3c_header_is_a_log() {
+        assert!(looks_structured(&["#Fields: date time c-ip"]));
+    }
+}

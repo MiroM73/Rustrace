@@ -227,6 +227,11 @@ impl LogSet {
             .flatten()
     }
 
+    /// A single log of an unknown, but structured format (#79); never for a merged view.
+    pub fn unknown_format(&self) -> bool {
+        matches!(self.sources.as_slice(), [s] if s.unknown_format())
+    }
+
     /// The logs are read with different formats.
     pub fn mixed_formats(&self) -> bool {
         let defs = self.source_defs();

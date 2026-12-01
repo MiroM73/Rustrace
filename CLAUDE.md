@@ -37,6 +37,7 @@ Feature index (file → section of `docs/architecture.md`):
   `src/logdef.rs`, `app/logdefs.rs` → Log definitions
 - Highlight rule sets (#70, nested in `Config::rule_sets`, binding to log definitions, `.rules` files, built-in `rulesets/`, save as new set #78) –
   `src/config.rs`, `src/rulesets.rs`, `app/dialogs/ruleset.rs`, `app/filter.rs` → Highlight rules / Rule sets
+- Unknown structured logs → offer to create a definition (#79, step 1) – `src/unknown.rs`, `app/unknowndef.rs`, `parser.rs` → Log definitions
 - Several logs merged by time – `src/merge.rs` → Merged logs
 - Log sets (File → Open / Save as log set, `.set` files, variables, remote computer) – `src/logset.rs`,
   `src/logsetsave.rs`, `dialogs/logsets.rs`, `dialogs/savelogset.rs` → Log sets
@@ -110,7 +111,7 @@ Feature index (file → section of `docs/architecture.md`):
   `egui::MenuBar::new().ui(..)`, `ui.close()`, `egui::Id::unique(..)` (not `Id::new`).
 
 ## Commands
-- `cargo build --release` → `target\release\rustrace.exe`; `cargo test` (208 tests; what they
+- `cargo build --release` → `target\release\rustrace.exe`; `cargo test` (216 tests; what they
   cover: `docs/architecture.md` → Tests and benchmarks).
 - `cargo fmt` + `cargo clippy --all-targets --locked -- -D warnings` – the code is rustfmt-clean and
   clippy-clean; CI (`.github/workflows/ci.yml`) fails otherwise. Formatting-only commits go into

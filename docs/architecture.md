@@ -78,6 +78,14 @@ links in `docs/` (`features.md`, `export.md`, `log-definitions.md`, `log-sets.md
   the bare code of `*FAILED* [8xxxxxxx]` (`errcodes::find_codes` needs `0x`); it is an extra column
   that is not in `columns`, so only the details pane explains it. The date separator follows the
   regional settings. `files` must not be `wu*.log`: that would take `WUAHandler.log` of ConfigMgr.
+- Unknown structured logs (#79, step 1): `LogSource::decide_format` (Auto) sets `unknown_format`
+  when no definition matches by name or content, the lines are not CMTrace / SMS and
+  `unknown::looks_structured` (first ≤ 30 non-empty lines: ≥ 70 % start with a date / time, or
+  ≥ 70 % share a separator count ≥ 3 fields, or `#Fields:`) says yes. `LogSet::unknown_format` is
+  true only for a single log. The UI (`app/unknowndef.rs`, `App::unknown_format` /
+  `unknown_dismissed`, reset when a log is opened) shows a non-modal `Panel::top` above the table;
+  *Create definition…* writes a template (`parser::sample_lines` as comments) into
+  `user_def_dir()` and opens it. Open: generator with live preview, *Don't ask* in the config.
 - `zsatunnel.log.def` (#72): `process` is an extra column and `thread` the thread role – two groups
   in one role would be one table column.
 

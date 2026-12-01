@@ -34,6 +34,16 @@ cancelled download = warning; the HRESULT, e.g. `80073d02`, is explained like an
   content always keeps the built-in parser), otherwise the built-in CMTrace / plain text parser.
 - **CMTrace / plain text (built-in)** or any definition can be chosen manually; the file is read again.
 - The status bar shows the format in use (📐).
+- **Unknown logs** (#79): when no definition and no built-in format recognizes a file, but its first
+  lines look like a structured log (at least 70 % of the lines start with a date / time, or they
+  share a separator `Tab` `|` `;` `,` with a stable field count of three or more, or the file has a
+  W3C `#Fields:` header), an info bar above the table offers *Create definition…* and *Not now*.
+  *Create definition…* writes `<file name>.log.def` (the date / number part removed:
+  `MyApp_20261129.log` → `myapp.log.def`, `files = myapp_*.log`) into the user's definitions folder
+  with the first lines of the log as comments and a catch-all `pattern`, and opens it in the
+  editor; an existing file is never overwritten. Edit the pattern, then *Reload log definitions*.
+  Plain text files, merged views and log sets get no offer. (The generator with a live preview and
+  the stored *Don't ask* choice are still to come.)
 
 **Files** are loaded – without recompiling – and come in two groups:
 

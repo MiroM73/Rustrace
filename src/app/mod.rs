@@ -56,6 +56,7 @@ mod tabexport;
 mod table;
 mod title;
 mod toolbar;
+mod unknowndef;
 mod widgets;
 
 use autofit::cell_label;
@@ -409,6 +410,10 @@ pub struct App {
     format_choice: FormatChoice,
     /// The log definition the current file is read with (`None` = built-in parser).
     active_def: Option<Arc<LogDef>>,
+    /// The current log has an unknown, but structured format (#79) and the offer to create a
+    /// definition was hidden for it ("Not now").
+    unknown_format: bool,
+    unknown_dismissed: bool,
     /// Columns of the current log.
     schema: Schema,
     /// Texts of the column filters (filter row under the headers) and their compiled form.
@@ -615,6 +620,8 @@ impl App {
             def_errors: Vec::new(),
             format_choice: FormatChoice::Auto,
             active_def: None,
+            unknown_format: false,
+            unknown_dismissed: false,
             schema: Schema::default(),
             col_filter_text: HashMap::new(),
             col_filters: Vec::new(),
@@ -778,7 +785,10 @@ impl eframe::App for App {
                 .min_size(60.0)
                 .show(ui, |ui| self.details(ui));
         }
-        egui::CentralPanel::default().show(ui, |ui| self.table(ui));
+        egui::CentralPanel::default().show(ui, |ui| {
+            self.unknown_bar(ui);
+            self.table(ui)
+        });
         self.handle_zoom(&ctx);
 
         self.rules_window(&ctx);
