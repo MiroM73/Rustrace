@@ -30,6 +30,23 @@ fn consistent_fields(lines: &[&str], sep: char) -> bool {
 }
 
 /// The most common field count when it is at least 3 and at least 70 % of the lines have it.
+/// `true` when the list of ignored logs (full paths or file-name masks) covers the file (#79).
+pub fn ignored(list: &[String], path: &std::path::Path) -> bool {
+    let full = path.to_string_lossy().to_lowercase();
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    list.iter().any(|e| {
+        let e = e.to_lowercase();
+        if e.contains(['\\', '/']) {
+            e == full
+        } else {
+            crate::logdef::wildcard(&e, &name)
+        }
+    })
+}
+
 pub fn field_count(lines: &[String], sep: char) -> Option<usize> {
     let counts: Vec<usize> = lines.iter().map(|l| l.matches(sep).count() + 1).collect();
     let first = *counts.first()?;
@@ -81,6 +98,16 @@ fn starts_with_month_name(s: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ignore_list_matches_paths_and_masks() {
+        let list = vec![r"C:\Logs\One.log".to_string(), "myapp_*.log".to_string()];
+        let p = std::path::Path::new;
+        assert!(ignored(&list, p(r"c:\logs\one.LOG")));
+        assert!(!ignored(&list, p(r"c:\logs\two.log")));
+        assert!(ignored(&list, p(r"D:\x\MyApp_20261201.log")));
+        assert!(!ignored(&[], p(r"c:\a.log")));
+    }
 
     #[test]
     fn plain_text_is_not_a_log() {

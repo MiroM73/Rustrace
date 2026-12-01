@@ -85,7 +85,9 @@ links in `docs/` (`features.md`, `export.md`, `log-definitions.md`, `log-sets.md
   true only for a single log. The UI (`app/unknowndef.rs`, `App::unknown_format` /
   `unknown_dismissed`, reset when a log is opened) shows a non-modal `Panel::top` above the table;
   *Create definition…* (and View → Log format → *Create log definition from this file…*) opens the
-  generator window (`dialogs/defgen.rs`, `ToolWindow` `defgen_window`).
+  generator window (`dialogs/defgen.rs`, `ToolWindow` `defgen_window`). *Don't ask* adds the lower-case
+  path or `defgen::files_mask` to `Config::unknown_ignore`; `unknown::ignored` (full path if the entry
+  has a separator, else `logdef::wildcard` on the file name) hides the bar.
 - Generator (#79, `src/defgen.rs`, pure + tests): `generate(file_name, lines)` →
   definition text: `w3c` (`#Fields:`) → delimited (`unknown::field_count`, header row, roles from
   header names or values) → regex pattern from the leading timestamp. The timestamp is the

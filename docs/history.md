@@ -565,6 +565,8 @@ Notes for Claude, linked from `CLAUDE.md`.
    definition from this file…*. The template file of step 1 is gone. Only *Don't ask* (step 3) is
    left. Not clicked through in the running GUI (starting the app from the shell was refused in
    this session) – verified by the unit tests only.
+116. #79 step 3: *Don't ask for this file* / *for <mask>* on the info bar, saved in
+   `Config::unknown_ignore` (`unknown::ignored`, unit-tested). Not clicked through in the GUI.
 
 ## Ideas not done yet (offered by the owner)
 - `--set "<name>"` command-line option for log sets (#27): would need the set loading, the file

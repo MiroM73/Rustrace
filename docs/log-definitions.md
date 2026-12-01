@@ -37,7 +37,7 @@ cancelled download = warning; the HRESULT, e.g. `80073d02`, is explained like an
 - **Unknown logs** (#79): when no definition and no built-in format recognizes a file, but its first
   lines look like a structured log (at least 70 % of the lines start with a date / time, or they
   share a separator `Tab` `|` `;` `,` with a stable field count of three or more, or the file has a
-  W3C `#Fields:` header), an info bar above the table offers *Create definition…* and *Not now*.
+  W3C `#Fields:` header), an info bar above the table offers *Create definition…*, *Not now* (this file, until it is opened again) and *Don't ask for this file* / *Don't ask for <mask>* (e.g. `myapp_*.log`; saved in the settings, so the bar never appears for such logs again – the entries are `unknown_ignore` in `config.json`).
   Plain text files, merged views and log sets get no offer.
 - **Create log definition** (#79; the bar above or View → Log format → *Create log definition from
   this file…*): a window with a **proposal** made from the first lines of the log, an editor and a

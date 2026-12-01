@@ -357,7 +357,7 @@ fn list(s: &str) -> Vec<String> {
 }
 
 /// Simple wildcard match (`*` = any text, `?` = one character); both sides lower-case.
-fn wildcard(pattern: &str, text: &str) -> bool {
+pub(crate) fn wildcard(pattern: &str, text: &str) -> bool {
     let p: Vec<char> = pattern.chars().collect();
     let t: Vec<char> = text.chars().collect();
     let (mut pi, mut ti) = (0, 0);

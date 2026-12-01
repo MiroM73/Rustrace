@@ -407,6 +407,9 @@ pub struct Config {
     /// "Rule colors only" (#82): rows are colored only by the highlight rules and the Info /
     /// Warnings / Errors toggles do not filter.
     pub rule_colors_only: bool,
+    /// Logs the offer to create a log definition is not shown for (#79): full paths or file-name
+    /// masks (`myapp_*.log`), lower-case.
+    pub unknown_ignore: Vec<String>,
     pub error_fg: [u8; 4],
     pub error_bg: [u8; 4],
     pub warning_fg: [u8; 4],
@@ -528,6 +531,7 @@ impl Default for Config {
             keyword_severity: true,
             color_by_severity: true,
             rule_colors_only: false,
+            unknown_ignore: Vec::new(),
             // Colors as in CMTrace: error = red background, warning = yellow.
             error_fg: [255, 255, 0, 255],
             error_bg: [200, 30, 30, 255],
