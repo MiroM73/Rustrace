@@ -56,8 +56,8 @@ cancelled download = warning; the HRESULT, e.g. `80073d02`, is explained like an
     `(+0100)`, `Z`), then up to four fields: `[bracketed]` ones (`[pid:tid]` → `process` +
     `thread`, `[1234]` → `thread`, a severity, else `component`) and a severity word; the rest is
     the `message`. The separators between the fields (`,` `;` `|` ` - `) are taken from the lines,
-  - `severity.error` / `severity.warning` from the values found, `detect` from the date and the
-    fixed tokens up to the severity, `files` from the file name (`MyApp_20261129.log` →
+  - `severity.error` / `severity.warning` from the values found, `detect` as a commented line (a date and generic tokens would also match
+    other logs – turn it on only with a token typical of the log; W3C: the whole `#Fields:` line), `files` from the file name (`MyApp_20261129.log` →
     `myapp_*.log`), `name` from the file name, `unmatched = append` when lines that do not match
     follow matching ones (stack traces),
   - not found from the lines alone: dates in a header line (`header.date`, e.g. MSI logs), dates

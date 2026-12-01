@@ -242,7 +242,11 @@ fn w3c(lines: &[String]) -> Option<String> {
     let rest = &header["#Fields:".len()..];
     let data = lines.iter().find(|l| !l.starts_with('#'));
     let n = rest.split_whitespace().count();
-    let mut s = String::from("detect = ^#Fields:\nformat = w3c\n");
+    // The whole header: a bare `^#Fields:` would claim every W3C log of the machine.
+    let mut s = format!(
+        "detect = ^{}\nformat = w3c\n",
+        regex::escape(header.trim_end())
+    );
     if let Some(d) = data {
         if d.contains('\t') && d.split('\t').count() == n {
             s.push_str("separator = tab\n");
@@ -510,7 +514,7 @@ fn regex_body(lines: &[String], ts: &Timestamp) -> Option<String> {
         }
     }
     let mut s = format!(
-        "detect = {detect}\n\npattern = {pattern}\ndatetime.format = {}\n",
+        "# A date and generic tokens also match other logs, so `detect` is off. Turn it on only\n# with a token that is typical of this log:\n# detect = {detect}\n\npattern = {pattern}\ndatetime.format = {}\n",
         ts.fmt
     );
     if appends_unmatched(lines, &re) {
@@ -891,7 +895,7 @@ mod tests {
     /// hand-written definition: the same date / time and severity.
     #[test]
     fn proposal_agrees_with_builtin_definitions() {
-        let mut checked = 0;
+        let mut compared: Vec<&str> = Vec::new();
         for (name, text) in crate::logdef::BUILTIN {
             let examples: Vec<String> = text
                 .lines()
@@ -913,8 +917,57 @@ mod tests {
                 continue;
             }
             assert_eq!(own, got, "{name}\n{generated}");
-            checked += 1;
+            compared.push(file);
         }
-        assert!(checked >= 3, "only {checked} definitions compared");
+        compared.sort();
+        assert_eq!(
+            compared,
+            ["cbs", "dism", "zsatunnel"],
+            "compared definitions"
+        );
+    }
+
+    /// A saved proposal must not take over logs the built-in definitions know by content.
+    #[test]
+    fn proposal_does_not_claim_other_logs() {
+        let l = lines(
+            "2026-11-29 08:56:25,123 [main] INFO  com.x.App - Started
+2026-11-29 08:56:26,456 [w] ERROR com.x.Job - Failed",
+        );
+        let own =
+            Arc::new(LogDef::parse("myapp.log.def", &generate("MyApp.log", &l), None).unwrap());
+        let mut defs = vec![own];
+        defs.extend(
+            crate::logdef::BUILTIN
+                .iter()
+                .map(|(id, t)| Arc::new(LogDef::parse(id, t, None).unwrap())),
+        );
+        for id in ["zsatunnel.log.def", "dism.log.def", "cbs.log.def"] {
+            let text = crate::logdef::BUILTIN
+                .iter()
+                .find(|(i, _)| *i == id)
+                .unwrap()
+                .1;
+            let ex: Vec<&str> = text
+                .lines()
+                .skip_while(|l| !l.starts_with("# Example lines:"))
+                .skip(1)
+                .take_while(|l| l.starts_with("#   "))
+                .map(|l| &l[4..])
+                .collect();
+            let found = crate::logdef::by_content(&defs, &ex).expect(id);
+            assert_ne!(found.id, "myapp.log.def", "{id}");
+        }
+        // A W3C proposal detects only the same header.
+        let w = generate(
+            "u_ex1.log",
+            &lines(
+                "#Fields: date time cs-method
+2026-11-29 08:56:25 GET",
+            ),
+        );
+        let d = LogDef::parse("w.log.def", &w, None).unwrap();
+        assert!(d.detects(&["#Fields: date time cs-method"]));
+        assert!(!d.detects(&["#Fields: date time s-ip cs-method"]));
     }
 }
